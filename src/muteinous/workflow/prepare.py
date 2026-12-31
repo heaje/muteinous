@@ -35,6 +35,9 @@ from muteinous.infrastructure.storage.space import (
 )
 from muteinous.infrastructure.storage.staging import Staging, StagingArea
 from muteinous.models.source import SourceAssetId, SourceFingerprint
+from muteinous.plugins.video_games.formats.audio.ogg_opus_writer import (
+    write_censored_opus,
+)
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
 from muteinous.plugins.video_games.formats.errors import (
@@ -243,14 +246,12 @@ def scope_of(
         if plan is not None and plan.status is AudioPlanStatus.READY:
             metadata = scan.audio.get(sid)
             encoding = metadata.native_encoding if metadata is not None else ""
-            if not (
-                sid.startswith("wav:")
-                and "::" not in sid
-                and (
-                    encoding.startswith("wav-pcm-")
-                    or encoding.startswith("wav-extensible-pcm-")
-                )
-            ):
+            is_wav = sid.startswith("wav:") and (
+                encoding.startswith("wav-pcm-")
+                or encoding.startswith("wav-extensible-pcm-")
+            )
+            is_opus = sid.startswith("ogg:") and encoding == "opus"
+            if not (is_wav or is_opus) or "::" in sid:
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
                 continue
             changing.append(sid)
@@ -354,7 +355,18 @@ def write_prepared(
     app = app_root.resolve()
     root = app / "prepared"
     sizes = {source.path: source.size for source in review.stamp.sources}
-    needed = sum(sizes[sid.removeprefix("wav:")] for sid in scope.changing)
+    needed = 0
+    for sid in scope.changing:
+        relative = sid.partition(":")[2]
+        source_size = sizes[relative]
+        if sid.startswith("ogg:"):
+            metadata = review.scan.audio[sid]
+            estimated_encoded_bytes = (
+                8000 * metadata.pcm.channels * metadata.pcm.frames // metadata.pcm.rate
+            )
+            needed += 3 * source_size + estimated_encoded_bytes
+        else:
+            needed += source_size
     try:
         (root / "staging").mkdir(parents=True, exist_ok=True)
         (root / "leases").mkdir(parents=True, exist_ok=True)
@@ -389,24 +401,38 @@ def write_prepared(
         for index, sid in enumerate(scope.changing):
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
-            relative = sid.removeprefix("wav:")
+            is_opus = sid.startswith("ogg:")
+            relative = sid.partition(":")[2]
             asset = SourceAssetId(relative)
-            audio = preview.line(sid).audio
-            assert audio is not None and audio.instruction is not None
-            instruction = audio.instruction
+            line_audio = preview.line(sid).audio
+            assert line_audio is not None and line_audio.instruction is not None
+            instruction = line_audio.instruction
             pcm = review.scan.audio[sid].pcm
             fingerprint = review.scan.fingerprints[asset]
-            staged = payload / f"{index:06d}.wav"
+            staged = payload / f"{index:06d}{'.opus' if is_opus else '.wav'}"
             try:
                 source = view.path(Path(relative))
-                result = write_censored_wav(
-                    source,
-                    staged,
-                    instruction,
-                    fingerprint=fingerprint,
-                    pcm=pcm,
-                    cancelled=cancelled,
-                )
+                if is_opus:
+                    write_result = write_censored_opus(
+                        source,
+                        staged,
+                        instruction,
+                        fingerprint=fingerprint,
+                        pcm=pcm,
+                        cancelled=cancelled,
+                    )
+                    result = write_result.staged
+                    ranges = write_result.ranges
+                else:
+                    result = write_censored_wav(
+                        source,
+                        staged,
+                        instruction,
+                        fingerprint=fingerprint,
+                        pcm=pcm,
+                        cancelled=cancelled,
+                    )
+                    ranges = span_frames(pcm, instruction.cuts)
             except ReadCancelled:
                 raise
             except UnsupportedFormat as error:
@@ -439,7 +465,7 @@ def write_prepared(
                     fingerprint,
                     result,
                     pcm,
-                    span_frames(pcm, instruction.cuts),
+                    ranges,
                 )
             )
 

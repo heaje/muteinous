@@ -1,10 +1,14 @@
 """Pure preparation-scope contract checks."""
 
+import io
 import os
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
-from typing import Callable, NoReturn, cast
+from typing import Any, Callable, NoReturn, cast
 
+import av
+import numpy as np
 import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
@@ -37,6 +41,7 @@ from muteinous.infrastructure.persistence.censorship_settings import (
 from muteinous.infrastructure.storage._filesystem import InsufficientSpace
 from muteinous.models.source import SourceFingerprint
 from muteinous.models.speech import WordTiming
+from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
 from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
 from muteinous.workflow import prepare as prepare_module
@@ -380,6 +385,18 @@ class _BitchRecognizer(FakeRecognizer):
         return Recognition("bitch", ("bitch",))
 
 
+class _LongBitchRecognizer(_BitchRecognizer):
+    max_clip_seconds = 2.0
+
+
+class _FixedRangeAligner(FakeAligner):
+    def align(
+        self, samples: Samples, words: tuple[str, ...], cancelled: Cancelled
+    ) -> tuple[WordTiming, ...]:
+        del samples, cancelled
+        return tuple(WordTiming(word, 0.4, 0.6) for word in words)
+
+
 class _UntimedWhenPositive(FakeAligner):
     """Leaves words untimed only in clips above zero; the other clip is timed."""
 
@@ -471,6 +488,145 @@ def test_prepared_install_applies_and_changes_only_reported_ranges(
                     any(start <= index < end for start, end in allowed)
                     for index in changed
                 )
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_prepared_opus_install_is_quiet_and_restore_returns_original(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sample_rate = 48000
+    duration = 1.6
+    time = np.arange(int(sample_rate * duration), dtype=np.float64) / sample_rate
+    rng = np.random.default_rng(464)
+    samples = (
+        6000 * np.sin(2 * np.pi * 330 * time)
+        + 2100 * np.sin(2 * np.pi * 660 * time)
+        + 1200 * np.sin(2 * np.pi * 990 * time)
+        + rng.normal(0, 180, len(time))
+    )
+    samples *= ((time >= 0.2) & (time < 0.78)) | ((time >= 1.0) & (time < 1.6))
+    output = io.BytesIO()
+    container = av.open(output, mode="w", format="ogg")
+    stream: Any = container.add_stream("libopus", rate=sample_rate)
+    stream.codec_context.layout = "mono"
+    frame = av.AudioFrame.from_ndarray(
+        np.clip(samples, -32768, 32767).astype(np.int16).reshape(1, -1),
+        format="s16",
+        layout="mono",
+    )
+    frame.sample_rate = sample_rate
+    frame.pts = 0
+    frame.time_base = Fraction(1, sample_rate)
+    for packet in stream.encode(frame):
+        container.mux(packet)
+    for packet in stream.encode(None):
+        container.mux(packet)
+    container.close()
+
+    pipe = speech_pipeline(_LongBitchRecognizer(), _FixedRangeAligner())
+    monkeypatch.setattr(
+        workflow_service,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir()
+    (folder / "synthetic.exe").write_bytes(b"synthetic program")
+    source = folder / "synthetic.ogg"
+    source.write_bytes(output.getvalue())
+    factory = cast(
+        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
+        getattr(shared.installed_fake_judge, "__wrapped__"),
+    )
+    adapter = factory(tmp_path, monkeypatch)
+    monkeypatch.setattr(workflow_service, "phi4_mini_adapter", lambda: adapter)
+    service, session = helpers._open(tmp_path)
+    original = source.read_bytes()
+    try:
+        review = session.scan()
+        assert review.preview is not None
+        assert review.stamp is not None
+        assert review.speech is not None
+        segment = review.scan.segments[0]
+        assert segment.id == "ogg:synthetic.ogg"
+        assert review.scan.audio[segment.id].native_encoding == "opus"
+
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            assert len(prepared.plan.operations) == 1
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            installed = source.read_bytes()
+            assert installed != original
+            assert prepared.lines[0].destination == "synthetic.ogg"
+
+            def decode(data: bytes) -> np.ndarray:
+                reader = OGG_FORMAT.open(io.BytesIO(data), len(data))
+                try:
+                    return np.frombuffer(b"".join(reader.blocks()), dtype=np.float32)
+                finally:
+                    reader.close()
+
+            source_audio = decode(original)
+            installed_audio = decode(installed)
+
+            line_preview = review.preview.line(segment.id)
+            assert line_preview.audio is not None
+            assert line_preview.audio.instruction is not None
+            instruction = line_preview.audio.instruction
+            assert len(prepared.lines[0].ranges) == len(instruction.cuts)
+
+            def rms(audio: np.ndarray, start: int, end: int) -> float:
+                interval = audio[start:end]
+                return float(np.sqrt(np.mean(interval**2)))
+
+            for cut in instruction.cuts:
+                start = int(cut.word_start * sample_rate)
+                end = int(cut.word_end * sample_rate)
+                assert rms(source_audio, start, end) > 0.05
+                assert rms(installed_audio, start, end) < 0.01
+
+            edge_allowance = sample_rate * 15 // 1000
+            block_size = sample_rate // 50
+            for start in range(0, len(source_audio) - block_size + 1, block_size):
+                end = start + block_size
+                if any(
+                    start < cut_end + edge_allowance
+                    and end > cut_start - edge_allowance
+                    for cut_start, cut_end in prepared.lines[0].ranges
+                ):
+                    continue
+                source_block = source_audio[start:end]
+                installed_block = installed_audio[start:end]
+                source_level = rms(source_block, 0, len(source_block))
+                if source_level < 0.01:
+                    continue
+                installed_level = rms(installed_block, 0, len(installed_block))
+                assert 0.5 <= installed_level / source_level <= 2.0
+                noise = source_block - installed_block
+                snr = 10 * np.log10(
+                    np.mean(source_block**2) / max(np.mean(noise**2), 1e-20)
+                )
+                assert snr > 10
+            report = installer.restore(session.folder)
+            assert report.complete
+            assert source.read_bytes() == original
         finally:
             prepared.close()
     finally:
