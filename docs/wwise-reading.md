@@ -57,8 +57,8 @@ the default list reports WEM as decoder-unavailable.
 `VgmstreamStore.request()` returns the approval request for vgmstream r2168:
 the upstream GitHub release URL, version, licences, unresolved-rights note,
 Windows x64 platform, download size (4,574,355 bytes), and unpacked size
-(11,001,512 bytes). Approval is explicit; there is no user interface or command
-for granting it yet. Download is never automatic.
+(11,001,512 bytes). Approval is explicit; the developer [download command](download-command.md)
+can grant it for one invocation. Download is never automatic.
 
 `VgmstreamStore.download(approval)` accepts a matching approval, downloads the
 upstream ZIP, verifies the pinned SHA-256

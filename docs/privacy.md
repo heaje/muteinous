@@ -5,17 +5,19 @@ Last checked against the code: 2026-12-29. No Windows application or installer h
 ## Summary
 
 - Muteinous has no accounts, advertising, analytics, crash reporting or update check of its own.
-- Its own code makes one kind of internet connection: downloading a model (speech recognition, alignment or context judgment), and only when that download has been explicitly approved.
+- Its own code downloads models (speech recognition, alignment or context judgment) from `huggingface.co` and, optionally, the vgmstream archive from an upstream GitHub release. These downloads start only after explicit approval; GitHub may redirect the archive request to GitHub download hosts.
 - Its own code does not upload game files, audio, transcripts, word lists or settings.
 - It uses Microsoft's ONNX Runtime, which contains Windows telemetry. Muteinous turns it off. See [ONNX Runtime telemetry](#onnx-runtime-telemetry-on-windows).
 
 ## Model downloads
 
-Models are not included with Muteinous. A download needs approval for one exact set of files at one pinned revision. There is no user interface for this yet: the [download code](../src/muteinous/infrastructure/inference/models.py) refuses to run without a matching approval, and nothing in the package starts a download on its own. The provisionally adopted context model is about 4.9 GB; nothing in the application requests or runs it yet.
+Models are not included with Muteinous. A download needs approval for one exact set of files at one pinned revision. The developer-only [download command](download-command.md) requests explicit approval before starting downloads; the [download code](../src/muteinous/infrastructure/inference/models.py) refuses to run without a matching approval. The provisionally adopted context model is about 4.9 GB, and the diagnostic command can run it after it is installed and selected. There is no application screen yet.
 
 Approved files are requested over HTTPS from `huggingface.co`, which may redirect to Hugging Face's content delivery hosts. The request names the pinned file and identifies the client as `muteinous`. As with any web request, Hugging Face and the networks in between can see your IP address, the time and what was requested. Muteinous adds no information about your games or files. Hugging Face handles this data under its [privacy policy](https://huggingface.co/privacy).
 
 Downloaded files are checked against pinned SHA-256 digests and then reused offline. There are no automatic model updates.
+
+The optional vgmstream r2168 archive is downloaded from its upstream GitHub release, with GitHub download-host redirects, only after approval. The request identifies the client as `muteinous`; GitHub and the networks in between can see your IP address, the time and what was requested. Muteinous adds no information about your games or files. GitHub handles this data under the [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Its use is optional and its acquisition limits are described in the [Wwise guide](wwise-reading.md#vgmstream-acquisition).
 
 The `tokenizers` package, which reads the context model's tokenizer file, installs `huggingface_hub` and HTTP libraries such as `httpx2` and `hf-xet`. Muteinous does not import or call them: in a check with tokenizers 1.0.1 on Windows, loading a local tokenizer file and encoding text imported none of them. Network traffic was not captured.
 

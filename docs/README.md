@@ -27,6 +27,7 @@ The [decision coverage index](architecture/decision-coverage.md) records impleme
 | Application workflow composition | [Workflow service](workflow-service.md) |
 | Developer diagnostics | [Diagnostic command](diagnostic-command.md) |
 | Developer installation | [Install command](install-command.md) |
+| Developer model and tool downloads | [Download command](download-command.md) |
 | Installation | [Apply and restore](installation.md) |
 | Language and filtering configuration | [Language assessment](language-assessment.md), [filtering coverage counts](filtering-coverage.md), [safe preview and suggestions](preview-service.md), [context-judge contract](context-judge.md), [contextual overrides](contextual-overrides.md), [text edit planning](text-edit-planning.md), [audio edit planning](audio-edit-planning.md), [filtering reevaluation](filtering-reevaluation.md), [censorship configuration](censorship-configuration.md), [word catalog requirements](word-catalog-requirements.md), [filtering result bundles](filtering-results.md) |
 | Environment and compatibility | [Python compatibility](python-compatibility.md), [development](development.md) |
