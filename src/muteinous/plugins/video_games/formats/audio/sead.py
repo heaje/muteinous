@@ -41,6 +41,10 @@ HCA_EXTRADATA_HEADER_SIZE = 0x10
 HCA_ENCRYPTION_FLAG_OFFSET = 0x0D
 MINIMUM_HCA_HEADER_LENGTH = 8
 COOKED_PACKAGE_TAG_SIZE = 4
+YS7_SAI_MAGIC = b"YS7_SAI\0"
+YS7_SAI_RECORD_SIZES = {1: 1024, 5: 1216}
+YS7_SAI_HEADER_SIZES = (36, 40, 72)
+YS7_SAI_RECORD_COUNTS = (0, 1, 8, 9)
 
 
 def find_embedded_bank(
@@ -84,11 +88,28 @@ def _read(stream: BinaryIO, offset: int, count: int, size: int) -> bytes:
     )
 
 
+def _is_ys7_sai_table(stream: BinaryIO, size: int) -> bool:
+    if size < 36:
+        return False
+    header = _read(stream, 0, 12, size)
+    if header[:8] != YS7_SAI_MAGIC:
+        return False
+    version = struct.unpack_from(">I", header, 8)[0]
+    record_size = YS7_SAI_RECORD_SIZES.get(version)
+    return record_size is not None and any(
+        size == header_size + count * record_size
+        for header_size in YS7_SAI_HEADER_SIZES
+        for count in YS7_SAI_RECORD_COUNTS
+    )
+
+
 def _check_header(stream: BinaryIO, size: int, max_bytes: int) -> bytes:
     if size > max_bytes:
         raise UnsupportedFormat(f"bank exceeds the {describe_limit(max_bytes)} limit")
     magic = _read(stream, 0, 4, size)
     if magic not in (b"sabf", b"mabf"):
+        if _is_ys7_sai_table(stream, size):
+            raise SkippedContent("YS7_SAI table, not a SEAD bank")
         raise UnsupportedFormat("not a SEAD bank")
     endian_probe = _read(stream, 0x06, 2, size)
     little_probe = struct.unpack("<H", endian_probe)[0]
