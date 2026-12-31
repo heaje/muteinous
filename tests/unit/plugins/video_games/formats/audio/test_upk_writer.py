@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 from pathlib import Path
+from typing import BinaryIO
 
 import pytest
 
@@ -24,6 +26,7 @@ from muteinous.plugins.video_games.formats.audio.upk_copies import (
 from muteinous.plugins.video_games.formats.audio.upk_writer import (
     write_patched_package,
 )
+from muteinous.plugins.video_games.formats.containers.upk import read_package
 from muteinous.plugins.video_games.formats.errors import MalformedFormat
 from tests.support.upk import build_upk, synthetic_ogg
 
@@ -101,7 +104,7 @@ def test_writer_preserves_package_and_lists_decodable_replacement(
     result = write_patched_package(
         source,
         staged,
-        ((indexed.offset, replacement),),
+        ((indexed.offset, censored),),
         fingerprint=fingerprint_file(source),
     )
     assert result == fingerprint_file(staged)
@@ -176,18 +179,65 @@ def test_stale_fingerprint_and_staged_corruption_are_refused(
         write_patched_package(
             source,
             staged,
-            ((indexed.offset, b"OggS" + bytes(20)),),
+            ((indexed.offset, _replacement(tmp_path)),),
             fingerprint=SourceFingerprint("blake3:stale"),
         )
-    monkeypatch.setattr(
-        "muteinous.plugins.video_games.formats.audio.upk_writer._copy",
-        lambda *_args: None,
-    )
-    with pytest.raises(MalformedFormat):
-        write_patched_package(
-            source,
-            staged,
-            ((indexed.offset, b"OggS" + bytes(20)),),
-            fingerprint=fingerprint_file(source),
-        )
-    assert not staged.exists()
+    replacement = _replacement(tmp_path)
+    from muteinous.plugins.video_games.formats.audio import upk_writer
+
+    original_copy = upk_writer._copy
+    original_splice = upk_writer._splice
+    source_data = source.read_bytes()
+    source_outside_byte = source_data[24]
+    replacement_inside_byte = replacement.read_bytes()[10]
+    outside_mutation = bytearray(source_data)
+    outside_mutation[24] ^= 1
+    read_package(io.BytesIO(outside_mutation), len(outside_mutation))
+    inside_mutation = bytearray(source_data)
+    inside_mutation[indexed.offset + 10] ^= 1
+    read_package(io.BytesIO(inside_mutation), len(inside_mutation))
+    for inside in (False, True):
+
+        def copy_and_corrupt(
+            source_stream: BinaryIO,
+            output_stream: BinaryIO,
+            start: int,
+            end: int,
+            cancelled: Callable[[], bool] | None,
+        ) -> None:
+            original_copy(source_stream, output_stream, start, end, cancelled)
+            if not inside and start == 0 and end > 24:
+                output_stream.seek(24)
+                output_stream.write(bytes((source_outside_byte ^ 1,)))
+                output_stream.seek(0, 2)
+
+        def splice_and_corrupt(
+            replacement_path: Path,
+            output_stream: BinaryIO,
+            size: int,
+            cancelled: Callable[[], bool] | None,
+        ) -> None:
+            original_splice(replacement_path, output_stream, size, cancelled)
+            if inside:
+                output_stream.seek(indexed.offset + 10)
+                output_stream.write(bytes((replacement_inside_byte ^ 1,)))
+                output_stream.seek(0, 2)
+
+        monkeypatch.setattr(upk_writer, "_copy", copy_and_corrupt)
+        monkeypatch.setattr(upk_writer, "_splice", splice_and_corrupt)
+        with pytest.raises(MalformedFormat):
+            write_patched_package(
+                source,
+                staged,
+                ((indexed.offset, replacement),),
+                fingerprint=fingerprint_file(source),
+            )
+        assert not staged.exists()
+    monkeypatch.setattr(upk_writer, "_copy", original_copy)
+    monkeypatch.setattr(upk_writer, "_splice", original_splice)
+
+
+def _replacement(tmp_path: Path) -> Path:
+    path = tmp_path / "replacement.ogg"
+    path.write_bytes(b"OggS" + bytes(20))
+    return path

@@ -164,7 +164,7 @@ def write_upk_files(
             original = review.scan.fingerprints[SourceAssetId(relative)]
             try:
                 patches = tuple(
-                    (patch.offset, censored[patch.sound].read_bytes())
+                    (patch.offset, censored[patch.sound])
                     for patch in check.patches[relative]
                 )
                 result = write_patched_package(
