@@ -1,5 +1,8 @@
 import io
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -7,13 +10,16 @@ from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.pcm import CensorSpan, PCMFormat
 from muteinous.core.filtering.audio_edits import AudioInstruction
 from muteinous.core.filtering.settings import AudioStyle
+from muteinous.infrastructure.installation.originals import OriginalView
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.models.segment import SegmentKey
+from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg_vorbis_writer import (
     write_censored_vorbis,
 )
 from muteinous.plugins.video_games.formats.audio.pak_copies import (
+    PakEdit,
     PakMod,
     PakModFile,
     PakTarget,
@@ -21,11 +27,18 @@ from muteinous.plugins.video_games.formats.audio.pak_copies import (
     plan_pak_copies,
 )
 from muteinous.plugins.video_games.formats.audio.pak_mod import write_pak_mod
+from muteinous.plugins.video_games.formats.audio.upk_copies import (
+    UpkEdit,
+    UpkPatch,
+)
 from muteinous.plugins.video_games.formats.containers.pak import (
     copy_entry,
     read_directory,
 )
 from muteinous.plugins.video_games.formats.errors import MalformedFormat
+from muteinous.workflow.prepare_pak import PakCheck, PakWriteError, write_pak_files
+from muteinous.workflow.prepare_upk import UpkCheck, UpkWriteError, write_upk_files
+from muteinous.workflow.service import Review
 from tests.support.legacy_package import build_package
 from tests.support.pak import PakFixtureEntry, build_pak, build_v11_pak_many
 from tests.support.vorbis import synthetic_vorbis
@@ -39,6 +52,148 @@ def _instruction(info: PCMFormat) -> AudioInstruction:
         "cosine",
         (CensorSpan(0.1, 0.2, 0.3, 0.4),),
     )
+
+
+def test_write_pak_files_reuses_origin_directory_for_interleaved_edits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ogg = synthetic_vorbis()
+    source_a = tmp_path / "a.pak"
+    source_a.write_bytes(
+        build_pak(
+            (
+                PakFixtureEntry("a1.ogg", ogg),
+                PakFixtureEntry("a2.ogg", ogg),
+            ),
+            version=5,
+        )
+    )
+    source_b = tmp_path / "b.pak"
+    source_b.write_bytes(
+        build_pak((PakFixtureEntry("b1.ogg", ogg, method="Zlib"),), version=8)
+    )
+    digest_a1, digest_b1, digest_a2 = b"a1", b"b1", b"a2"
+    files = (
+        PakModFile("a1.ogg", "a.pak", digest_a1, 0, len(ogg)),
+        PakModFile("a2.ogg", "a.pak", digest_a2, 0, len(ogg)),
+        PakModFile("b1.ogg", "b.pak", digest_b1, 0, len(ogg)),
+    )
+    mods = (
+        PakMod("a.pak", "a_muteinous.pak", 5, "../../../", (files[0], files[1])),
+        PakMod("b.pak", "b_muteinous.pak", 8, "../../../", (files[2],)),
+    )
+    reader = OGG_FORMAT.open(io.BytesIO(ogg), len(ogg))
+    try:
+        instruction = _instruction(reader.info)
+        edit = PakEdit(reader.info, instruction)
+    finally:
+        reader.close()
+    check = PakCheck(
+        {},
+        mods,
+        {digest_a1: edit, digest_b1: edit, digest_a2: edit},
+        {},
+        {},
+        (),
+    )
+
+    def copy_censored(
+        source: Path, staged: Path, *_args: object, **_kwargs: object
+    ) -> None:
+        staged.write_bytes(source.read_bytes())
+
+    def write_mod(
+        _mod: PakMod,
+        _paths: object,
+        _sounds: object,
+        staged: Path,
+        **_kwargs: object,
+    ) -> SourceFingerprint:
+        staged.write_bytes(b"mod")
+        return fingerprint_file(staged)
+
+    monkeypatch.setattr(
+        "muteinous.workflow.prepare_pak.write_censored_vorbis", copy_censored
+    )
+    monkeypatch.setattr("muteinous.workflow.prepare_pak.write_pak_mod", write_mod)
+    ordered = replace(
+        check,
+        edits={
+            digest: check.edits[digest] for digest in (digest_a1, digest_b1, digest_a2)
+        },
+    )
+    view = SimpleNamespace(path=lambda relative: tmp_path / relative)
+    results = write_pak_files(
+        cast(Review, None),
+        ordered,
+        cast(OriginalView, view),
+        tmp_path,
+        work=tmp_path / "work",
+        archive_key=None,
+        cancelled=lambda: False,
+    )
+    assert {relative for relative, _staged, _fingerprint in results} == {
+        "a_muteinous.pak",
+        "b_muteinous.pak",
+    }
+
+
+def test_pak_source_extraction_errors_are_wrapped(tmp_path: Path) -> None:
+    pcm = PCMFormat(48000, 2, "s16", 48000)
+    check = PakCheck(
+        {},
+        (
+            PakMod(
+                "source.pak",
+                "source_muteinous.pak",
+                5,
+                "../../../",
+                (PakModFile("voice.ogg", "source.pak", b"sound", 0, 5),),
+            ),
+        ),
+        {b"sound": PakEdit(pcm, _instruction(pcm))},
+        {},
+        {},
+        (),
+    )
+
+    def fail_path(_path: Path) -> Path:
+        raise OSError("source unavailable")
+
+    with pytest.raises(PakWriteError, match="source unavailable"):
+        write_pak_files(
+            cast(Review, None),
+            check,
+            cast(OriginalView, SimpleNamespace(path=fail_path)),
+            tmp_path,
+            work=tmp_path / "work",
+            archive_key=None,
+            cancelled=lambda: False,
+        )
+
+
+def test_upk_source_extraction_errors_are_wrapped(tmp_path: Path) -> None:
+    pcm = PCMFormat(48000, 2, "s16", 48000)
+    check = UpkCheck(
+        {},
+        {"source.upk": (UpkPatch(4, 5, b"sound"),)},
+        {b"sound": UpkEdit(pcm, _instruction(pcm))},
+        {},
+        {},
+        (),
+    )
+
+    def fail_path(_path: Path) -> Path:
+        raise OSError("source unavailable")
+
+    with pytest.raises(UpkWriteError, match="source unavailable"):
+        write_upk_files(
+            cast(Review, None),
+            check,
+            cast(OriginalView, SimpleNamespace(path=fail_path)),
+            tmp_path,
+            cancelled=lambda: False,
+        )
 
 
 def _exercise(

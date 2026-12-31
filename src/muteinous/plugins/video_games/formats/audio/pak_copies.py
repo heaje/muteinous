@@ -80,6 +80,7 @@ class PakPlan:
     edits: Mapping[bytes, PakEdit]
     problems: Mapping[str, CopyProblem]
     instructions: Mapping[str, AudioInstruction]
+    destinations: Mapping[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,17 +277,19 @@ def plan_pak_copies(
 ) -> PakPlan:
     problems: dict[str, CopyProblem] = {}
     if index.unchecked:
-        return PakPlan((), {}, {key: CopyProblem.UNCHECKED for key in targets}, {})
+        return PakPlan((), {}, {key: CopyProblem.UNCHECKED for key in targets}, {}, {})
     if index.signed:
         # A game enforcing pak signatures will reject an unsigned mod in any folder.
-        return PakPlan((), {}, {key: CopyProblem.SIGNED for key in targets}, {})
+        return PakPlan((), {}, {key: CopyProblem.SIGNED for key in targets}, {}, {})
     by_loc: dict[tuple[str, str], list[_Sound]] = {}
     for sound in index.sounds:
         by_loc.setdefault((sound.archive.casefold(), sound.key_entry.path), []).append(
             sound
         )
     target_sounds: dict[str, _Sound] = {}
-    for key, target in targets.items():
+    for key, target in sorted(
+        targets.items(), key=lambda item: (item[1].path.casefold(), item[0])
+    ):
         matches = by_loc.get((target.path.casefold(), target.key), ())
         if len(matches) != 1:
             problems[key] = CopyProblem.LAYOUT
@@ -355,6 +358,8 @@ def plan_pak_copies(
     instructions: dict[str, AudioInstruction] = {}
     mods: dict[str, list[PakModFile]] = {}
     emitted_virtuals: set[str] = set()
+    target_origins: dict[str, str] = {}
+    virtual_origins: dict[str, str] = {}
     for ident, group in grouped.items():
         if index.signed:
             issue = CopyProblem.SIGNED
@@ -430,23 +435,34 @@ def plan_pak_copies(
             for entry in selected:
                 virtual = (directory.mount + entry.path).casefold()
                 if virtual in emitted_virtuals:
-                    continue
-                emitted_virtuals.add(virtual)
-                mods.setdefault(sound.archive, []).append(
-                    PakModFile(
-                        entry.path,
-                        sound.archive,
-                        ident if entry is sound.entry else None,
-                        sound.offset if entry is sound.entry else 0,
-                        sound.size if entry is sound.entry else entry.size,
+                    origin = virtual_origins[virtual]
+                else:
+                    emitted_virtuals.add(virtual)
+                    origin = sound.archive
+                    virtual_origins[virtual] = origin
+                    mods.setdefault(origin, []).append(
+                        PakModFile(
+                            entry.path,
+                            origin,
+                            ident if entry is sound.entry else None,
+                            sound.offset if entry is sound.entry else 0,
+                            sound.size if entry is sound.entry else entry.size,
+                        )
                     )
-                )
+                if entry is sound.entry:
+                    target_origins[key] = origin
     result = []
+    destinations: dict[str, str] = {}
     for origin, files in mods.items():
         directory = index.directories[origin]
         unique = {item.name: item for item in files}
         source_path = PurePosixPath(origin)
         dest = str(source_path.with_name(f"{source_path.stem}_muteinous_999_P.pak"))
+        destinations.update(
+            (key, dest)
+            for key, target_origin in target_origins.items()
+            if target_origin == origin
+        )
         result.append(
             PakMod(
                 origin,
@@ -456,4 +472,4 @@ def plan_pak_copies(
                 tuple(unique.values()),
             )
         )
-    return PakPlan(tuple(result), edits, problems, instructions)
+    return PakPlan(tuple(result), edits, problems, instructions, destinations)

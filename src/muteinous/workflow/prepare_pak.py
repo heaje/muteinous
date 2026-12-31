@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -26,6 +26,7 @@ from muteinous.plugins.video_games.formats.audio.pak_copies import (
 from muteinous.plugins.video_games.formats.audio.pak_mod import write_pak_mod
 from muteinous.plugins.video_games.formats.audio.wwise_copies import CopyProblem
 from muteinous.plugins.video_games.formats.containers.pak import (
+    PakDirectory,
     PakEntry,
     copy_entry,
     read_directory,
@@ -45,6 +46,7 @@ class PakCheck:
     instructions: Mapping[str, AudioInstruction]
     sizes: Mapping[str, int]
     unchecked: tuple[str, ...]
+    destinations: Mapping[str, str] = field(default_factory=dict)
 
 
 def pak_parts(sid: str, native_encoding: str) -> tuple[str, str] | None:
@@ -109,6 +111,7 @@ def pak_checker(
             plan.instructions,
             dict(sizes),
             cached_index.unchecked,
+            plan.destinations,
         )
 
     return check
@@ -133,7 +136,7 @@ def write_pak_files(
 ) -> tuple[tuple[str, Path, SourceFingerprint], ...]:
     sounds: dict[bytes, Path] = {}
     temporary: list[Path] = []
-    entries_by_origin: dict[str, Mapping[str, PakEntry]] = {}
+    directories_by_origin: dict[str, tuple[PakDirectory, Mapping[str, PakEntry]]] = {}
     try:
         for number, (digest, edit) in enumerate(check.edits.items()):
             if cancelled():
@@ -144,46 +147,49 @@ def write_pak_files(
                 for file in mod.files
                 if file.sound == digest
             )
-            source = view.path(Path(origin))
-            entries = entries_by_origin.get(origin)
-            if entries is None:
-                with source.open("rb") as stream:
-                    stream.seek(0, 2)
-                    directory = read_directory(
-                        stream,
-                        stream.tell(),
-                        archive_key=archive_key,
-                        cancelled=cancelled,
-                    )
-                entries = {item.path: item for item in directory.entries}
-                entries_by_origin[origin] = entries
-            archive_entry = entries[entry.name]
-            entry_path = payload / f"pak-entry-{number:06d}.bin"
-            extracted = payload / f"pak-source-{number:06d}.ogg"
-            censored = payload / f"pak-sound-{number:06d}.ogg"
-            temporary.extend((entry_path, extracted, censored))
-            with source.open("rb") as stream:
-                with entry_path.open("wb") as output:
-                    copy_entry(
-                        stream,
-                        directory,
-                        archive_entry,
-                        output.write,
-                        archive_key=archive_key,
-                        cancelled=cancelled,
-                    )
-            with entry_path.open("rb") as stream, extracted.open("wb") as output:
-                stream.seek(entry.offset)
-                remaining = entry.size
-                while remaining:
-                    if cancelled():
-                        raise ReadCancelled("Preparation cancelled")
-                    block = stream.read(min(64 * 1024, remaining))
-                    if not block:
-                        raise OSError("short Unreal pak sound read")
-                    output.write(block)
-                    remaining -= len(block)
             try:
+                source = view.path(Path(origin))
+                cached = directories_by_origin.get(origin)
+                entries: Mapping[str, PakEntry]
+                if cached is None:
+                    with source.open("rb") as stream:
+                        stream.seek(0, 2)
+                        directory = read_directory(
+                            stream,
+                            stream.tell(),
+                            archive_key=archive_key,
+                            cancelled=cancelled,
+                        )
+                    entries = {item.path: item for item in directory.entries}
+                    cached = (directory, entries)
+                    directories_by_origin[origin] = cached
+                directory, entries = cached
+                archive_entry = entries[entry.name]
+                entry_path = payload / f"pak-entry-{number:06d}.bin"
+                extracted = payload / f"pak-source-{number:06d}.ogg"
+                censored = payload / f"pak-sound-{number:06d}.ogg"
+                temporary.extend((entry_path, extracted, censored))
+                with source.open("rb") as stream:
+                    with entry_path.open("wb") as output:
+                        copy_entry(
+                            stream,
+                            directory,
+                            archive_entry,
+                            output.write,
+                            archive_key=archive_key,
+                            cancelled=cancelled,
+                        )
+                with entry_path.open("rb") as stream, extracted.open("wb") as output:
+                    stream.seek(entry.offset)
+                    remaining = entry.size
+                    while remaining:
+                        if cancelled():
+                            raise ReadCancelled("Preparation cancelled")
+                        block = stream.read(min(64 * 1024, remaining))
+                        if not block:
+                            raise OSError("short Unreal pak sound read")
+                        output.write(block)
+                        remaining -= len(block)
                 write_censored_vorbis(
                     extracted,
                     censored,

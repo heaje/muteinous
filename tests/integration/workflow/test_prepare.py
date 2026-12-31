@@ -910,6 +910,35 @@ def test_signed_pak_sound_is_blocked(
         service.close()
 
 
+def test_prepared_lines_include_identical_sound_in_multiple_paks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ogg = synthetic_ogg(frames=48000 * 2)
+    package = build_pak((PakFixtureEntry("Sounds/shared.ogg", ogg),))
+    service, session, _source = _open_pak_session(tmp_path, monkeypatch, package)
+    (session.folder / "patch.pak").write_bytes(package)
+    try:
+        review = session.scan()
+        ids = {segment.id for segment in review.scan.segments}
+        expected = {
+            "pak:synthetic.pak::Sounds/shared.ogg",
+            "pak:patch.pak::Sounds/shared.ogg",
+        }
+        assert expected <= ids
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            prepared_ids = {line.segment_id for line in prepared.lines}
+            assert expected <= prepared_ids
+            destination = prepared.lines[0].destination
+            assert {line.destination for line in prepared.lines} == {destination}
+            assert destination == "patch_muteinous_999_P.pak"
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
 @pytest.mark.parametrize(
     ("codec", "container_format", "rate"),
     (

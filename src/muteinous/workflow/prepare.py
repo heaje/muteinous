@@ -1556,11 +1556,7 @@ def write_prepared(
             for destination, staged_path, staged_fp in written_paks:
                 operations.append(AddFile(destination, staged_path, staged_fp))
                 for sid, pak_target in pak_targets.items():
-                    if pak_target.path not in {
-                        mod.source
-                        for mod in checked_pak.mods
-                        if mod.destination == destination
-                    }:
+                    if checked_pak.destinations.get(sid) != destination:
                         continue
                     pcm = review.scan.audio[sid].pcm
                     instruction = checked_pak.instructions[sid]
