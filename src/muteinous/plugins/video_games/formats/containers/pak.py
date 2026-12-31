@@ -69,6 +69,7 @@ class PakDirectory:
     footer: PakFooter
     entries: tuple[PakEntry, ...]
     problems: tuple[tuple[str, Exception], ...]
+    mount: str = ""
 
 
 def _check(cancelled: Callable[[], bool] | None) -> None:
@@ -324,7 +325,7 @@ def read_directory(
             raise IncorrectKey("Pak key is incorrect or encryption is unverifiable")
         raise MalformedFormat("pak index SHA-1 mismatch")
     reader = _Reader(raw)
-    reader.string()
+    mount = reader.string()
     if footer.version < 10:
         count = reader.number("<I")
         if count > MAX_ENTRIES or count > (len(raw) - reader.pos) // 4:
@@ -484,7 +485,10 @@ def read_directory(
                 valid.append(entry)
                 previous_end = end
     return PakDirectory(
-        footer, tuple(sorted(valid, key=lambda item: item.offset)), tuple(problems)
+        footer,
+        tuple(sorted(valid, key=lambda item: item.offset)),
+        tuple(problems),
+        mount,
     )
 
 
