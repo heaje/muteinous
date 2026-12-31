@@ -268,6 +268,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Saved results on Linux and macOS (#473)](decision-coverage-evidence.md#saved-results-on-linux-and-macos-473)
 
+## [Shared archive verification (#440)](decision-coverage-evidence.md#shared-archive-verification-440)
+
 ## Updating this tracker
 
 The [deferred verification register](../../.agents/current-state.md#deferred-verification) is the cross-task home for outstanding checks transferred from closed implementation issues; issue closure does not change verification status. Experimental branch-only evidence is not main-branch implementation.

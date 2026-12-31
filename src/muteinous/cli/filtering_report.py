@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -137,7 +138,9 @@ def _enum_counts(values: Mapping[Any, int]) -> str:
 
 
 def write_previews(
-    service: PreviewService, open_original: OpenOriginal, destination: Path
+    service: PreviewService,
+    open_original: AbstractContextManager[OpenOriginal],
+    destination: Path,
 ) -> bool:
     """Write verified WAVE previews; each original/censored pair is all-or-nothing."""
     suggestions = [
@@ -174,41 +177,62 @@ def write_previews(
     storage = WaveStorage()
     success = True
     records: list[str] = []
+    run_files: list[Path] = []
     number = 1
-    for line, censored in items:
-        while (destination / f"preview-{number:02d}-original.wav").exists() or (
-            destination / f"preview-{number:02d}-censored.wav"
-        ).exists():
-            number += 1
-        original_name = f"preview-{number:02d}-original.wav"
-        censored_name = f"preview-{number:02d}-censored.wav"
-        paths = [destination / original_name]
-        if censored:
-            paths.append(destination / censored_name)
-        written: list[Path] = []
-        try:
-            for index, path in enumerate(paths):
-                with service.open_audio(
-                    line, open_original, censored=bool(index)
-                ) as audio:
-                    storage.write(path, audio.info, audio.blocks)
-                    written.append(path)
-        except (OSError, ValueError, RuntimeError) as error:
-            success = False
-            for path in written:
-                path.unlink(missing_ok=True)
-            print(f"Could not write preview for {line.segment_key.segment_id}: {error}")
-        else:
-            names = original_name + (
-                f", {censored_name}"
-                if censored
-                else " (original only: censored audio unavailable)"
-            )
-            records.append(f"{line.segment_key.segment_id}: {names}")
-            number += 1
+    try:
+        with open_original as provider:
+            for line, censored in items:
+                while (destination / f"preview-{number:02d}-original.wav").exists() or (
+                    destination / f"preview-{number:02d}-censored.wav"
+                ).exists():
+                    number += 1
+                original_name = f"preview-{number:02d}-original.wav"
+                censored_name = f"preview-{number:02d}-censored.wav"
+                paths = [destination / original_name]
+                if censored:
+                    paths.append(destination / censored_name)
+                written: list[Path] = []
+                try:
+                    for index, path in enumerate(paths):
+                        with service.open_audio(
+                            line, provider, censored=bool(index)
+                        ) as audio:
+                            written.append(path)
+                            run_files.append(path)
+                            storage.write(path, audio.info, audio.blocks)
+                except (OSError, ValueError, RuntimeError) as error:
+                    success = False
+                    for path in written:
+                        path.unlink(missing_ok=True)
+                        if path in run_files:
+                            run_files.remove(path)
+                    print(
+                        f"Could not write preview for "
+                        f"{line.segment_key.segment_id}: {error}"
+                    )
+                else:
+                    names = original_name + (
+                        f", {censored_name}"
+                        if censored
+                        else " (original only: censored audio unavailable)"
+                    )
+                    records.append(f"{line.segment_key.segment_id}: {names}")
+                    number += 1
+    except (OSError, ValueError, RuntimeError) as error:
+        for path in run_files:
+            path.unlink(missing_ok=True)
+        print(
+            "The preview source changed or could not be verified; "
+            f"all previews from this run were removed: {error}"
+        )
+        return False
+    except BaseException:
+        for path in run_files:
+            path.unlink(missing_ok=True)
+        raise
     print(f"Preview folder: {destination}")
-    for record in records:
-        print(record)
     if records:
+        for record in records:
+            print(record)
         print("These files contain original game audio and must not be published.")
     return success

@@ -200,7 +200,7 @@ def test_container_sound_range_change_after_proof_is_stale(
     changed = build_bank([(1, build_wem(b"\x03\x00\x04\x00"))])
     path.write_bytes(original)
     formats = audio_formats(stand_in_provider())
-    prove = speech_module._prove_container
+    prove = getattr(speech_module, "prove_container")
 
     def prove_then_edit(*args: Any, **kwargs: Any) -> Any:
         proof = prove(*args, **kwargs)
@@ -209,7 +209,7 @@ def test_container_sound_range_change_after_proof_is_stale(
         os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
         return proof
 
-    monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
+    monkeypatch.setattr(speech_module, "prove_container", prove_then_edit)
     with speech_setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
         assert queue.drain(5)
         snapshot = queue.snapshot(job)
@@ -235,7 +235,7 @@ def test_container_block_boundary_change_after_proof_is_stale(
         )
     )
     formats = audio_formats(stand_in_provider())
-    prove = speech_module._prove_container
+    prove = getattr(speech_module, "prove_container")
 
     def prove_then_edit(*args: Any, **kwargs: Any) -> Any:
         proof = prove(*args, **kwargs)
@@ -250,7 +250,7 @@ def test_container_block_boundary_change_after_proof_is_stale(
         os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
         return proof
 
-    monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
+    monkeypatch.setattr(speech_module, "prove_container", prove_then_edit)
     with speech_setup(tmp_path, formats=formats) as (queue, _scan, job, *_):
         assert queue.drain(5)
         result = queue.snapshot(job).result
