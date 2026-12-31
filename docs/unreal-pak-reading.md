@@ -126,7 +126,9 @@ the [#449 amendment](architecture/decisions-amendments-december.md#amendment-202
 Signed paks (`.sig`), encrypted source paks or entries, identical copies that
 cannot all be changed, and another pak's different version of the same file
 (including delete records) are refused. Any unreadable pak or possibly-audio
-entry, or IoStore containers (`.utoc`/`.ucas`), blocks every pak line. This can
+entry, or IoStore containers (`.utoc`/`.ucas`), blocks every pak line. An
+unreadable exported object reported as `<package>::<Class>` also makes its pak
+unchecked; bank keys such as `file.uexp::0/1` do not. This can
 make a whole game's lines unwritable. Other pak audio, including Opus and
 banks, and IoStore audio remain unsupported.
 
@@ -147,7 +149,12 @@ at 48 kHz is supported. One sound is listed per package, with identity
 `pak:<archive>::<path>.uasset` or `pak:<archive>::<path>.umap`; other pak
 identities are unchanged.
 
-For the supported layout, the `.uasset` or `.umap` is probed while listing, then
+For the supported layout, the first 1 MiB of the `.uasset` or `.umap` is probed
+while listing. Larger entries are read up to 16 MiB only when that first probe
+names `SoundWave`, `OGG`, or `OPUS`; entries up to the limit are fully copied
+with entry-hash verification, while larger entries are probed to the limit.
+Supported tables through 16 MiB can therefore be parsed; larger or otherwise
+uninterpretable tables are not listed. Then
 `.uexp`/`.ubulk` audio data is validated when the sound is opened. More than one
 SoundWave export, a name map containing neither `OGG` nor `OPUS`, and
 size-limit failures are reported on the package entry. `.uexp` is limited to
@@ -158,22 +165,30 @@ damaged supported-layout package that names SoundWave is reported on its
 package entry. A package with no SoundWave export is also checked for audio
 records in exports whose imported class is from `/Script/CoreUObject` and is a
 class; a structurally valid OGG or OPUS record is listed even when that class has
-an arbitrary name. Package tables do not record an imported class's parent, so
-the data layout, rather than the class name, identifies readable subclass
-audio. A class name ending in `SoundWave` is only a hint when its data cannot be
-read; choosing that hint is the agent session's implementation choice, not a
-maintainer decision.
+an arbitrary name. When an ordinary SoundWave is present and the package names
+OGG or OPUS, other native-class exports are checked too; multiple valid records
+are reported as unsupported. If exactly one record is valid but an exported
+class ending in `SoundWave` cannot be read, the valid sound remains listed and
+the unread object is separately reported. With no valid sound, only unreadable
+class names ending in `SoundWave` are reported. Package tables do not record an
+imported class's parent, so a differently named subclass with unreadable audio
+cannot be identified; this is not reported. More than one sound per package,
+arbitrary-class subclass checks when `.uexp` exceeds size limits, and tables
+beyond 16 MiB or uninterpretable remain unsupported/not reported. Class-name
+hints and these counting choices are agent-session choices, not maintainer
+decisions. IoStore behavior is unchanged.
 
 An unread package (#393) is reported as an unsupported scan failure only when its
 tables show an export of the engine's SoundWave class or a possible subclass:
-for another layout, a missing `.uexp`, or a package over 1 MiB (only its first
-1 MiB is inspected).
+for another layout, a missing `.uexp`, or a package over the 16 MiB inspection
+limit (only the initial 1 MiB is read unless the name probe matches).
 A mere mention or reference is not reported. The table check understands
 package header forms `-6` through `-9`, but does not list new sounds. Packages
-with uninterpretable tables or tables beyond the first 1 MiB are not
+with uninterpretable tables or tables beyond 16 MiB are not
 reported. A subclass with another name whose data cannot be read is not
-reported. An extra `*SoundWave` export next to a SoundWave whose data cannot be
-read is not reported. A saved scan reusing an unchanged archive does not list
+reported. An extra `*SoundWave` export next to an ordinary SoundWave whose data
+cannot be read is reported separately while the readable sound remains listed.
+A saved scan reusing an unchanged archive does not list
 it again or produce a new report until a fresh scan. No real game with sounds
 in levels or SoundWave subclasses has been seen. These reporting choices are
 implementation choices by the agent session, not maintainer decisions.

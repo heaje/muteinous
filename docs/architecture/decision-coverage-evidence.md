@@ -300,13 +300,20 @@ read sounds in `.umap` level files and in SoundWave subclasses whose audio is in
 already supported layout (Ogg Vorbis or UE4 Opus), and report a subclass whose class
 name ends in `SoundWave` whose audio cannot be read. This supersedes the statement
 above that unread packages are reported only when the tables show an export of the
-engine's SoundWave class. How subclasses are identified and the counting rules are
-agent-session choices. Still not covered: a differently named subclass whose audio
-cannot be read; in a package that already has an ordinary SoundWave, differently named
-subclasses are not checked and an extra unreadable `*SoundWave` object is not
-reported; packages whose tables cannot be interpreted or lie beyond the first 1 MiB;
-IoStore is unchanged. The PR's read-only samples of installed games found no real
-example of either case, so both have run on synthetic files only. See the [audio pak
+engine's SoundWave class. This change raises the inspection limit to 16 MiB after
+the initial 1 MiB name probe, checks other native-class exports beside an ordinary
+SoundWave, and preserves a listed sound while separately reporting an unreadable
+`*SoundWave` export. The `<package>::<Class>` failure key makes the archive
+unchecked for copy-safe writing. Codec name indices are computed once per package,
+and the legacy reader revision is 6. How subclasses are identified and the counting
+rules are agent-session choices. Still not covered: a differently named subclass
+whose audio cannot be read; more than one sound per package; arbitrary-class
+subclass checks when `.uexp` exceeds applicable limits; and tables beyond 16 MiB
+or uninterpretable. IoStore is unchanged. The earlier PR #427 read-only samples
+of installed games found no real example; **no installed game was checked for
+this change**. All new cases use synthetic files. Listing-time measurements for
+the requested four synthetic workloads were not available for this change. See
+the [audio pak
 reader](../../src/muteinous/plugins/video_games/formats/audio/pak.py), [legacy package
 parser](../../src/muteinous/plugins/video_games/formats/containers/legacy_package.py),
 [pak tests](../../tests/unit/plugins/video_games/formats/test_pak_cooked.py), and

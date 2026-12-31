@@ -79,6 +79,8 @@ def build_package(
     class_name: str = "SoundWave",
     extra_class_name: str | None = None,
     extra_export_valid_audio: bool = False,
+    name_padding: int = 0,
+    table_padding: int = 0,
 ) -> LegacyFixture:
     names = ["/Script/CoreUObject", "Class", class_name, codec_name or codec]
     if extra_class_name is not None:
@@ -87,8 +89,8 @@ def build_package(
         struct.pack("<i", len(raw) + 1) + raw + b"\0" + bytes(4)
         for raw in (name.encode() for name in names)
     )
-    name_offset = 96
-    import_offset = name_offset + len(name_data)
+    name_offset = 96 + name_padding
+    import_offset = name_offset + len(name_data) + table_padding
     import_count = 1 + (extra_class_name is not None)
     export_count = soundwave_exports + (extra_class_name is not None)
     export_offset = import_offset + import_stride * import_count
@@ -227,7 +229,7 @@ def build_package(
             len(body),
             header_size + rel,
         )
-    uasset = summary + name_data + import_record + export_record
+    uasset = summary + name_data + bytes(table_padding) + import_record + export_record
     assert len(uasset) == header_size
     return LegacyFixture(
         uasset, body + struct.pack("<I", TAG), b"".join(external) or None

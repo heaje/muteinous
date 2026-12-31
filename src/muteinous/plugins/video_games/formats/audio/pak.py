@@ -68,6 +68,7 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 
 EMBEDDED_UEXP_PROBE_BYTES = 16 * 1024
+INITIAL_PACKAGE_PROBE_BYTES = 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,7 +254,18 @@ def pak_format(
             )
         ranges: list[tuple[int, int]] = []
         unreadable: list[str] = []
+        codec_indices = tuple(
+            (
+                codec,
+                tuple(
+                    index for index, value in enumerate(package.names) if value == codec
+                ),
+            )
+            for codec in ("OGG", "OPUS")
+        )
         for class_name, serial_offset, serial_size in candidates:
+            if cancelled is not None and cancelled():
+                raise ReadCancelled("Pak read cancelled")
             rel = serial_offset - package.header_size
             if rel < 0 or serial_size > len(raw_export) - 4 - rel:
                 if class_name.endswith("SoundWave"):
@@ -268,6 +280,7 @@ def pak_format(
                     len(raw_export),
                     bulk_entry.size if bulk_entry else 0,
                     cancelled=cancelled,
+                    codec_indices=codec_indices,
                 )
             except MalformedFormat, UnsupportedFormat:
                 if class_name.endswith("SoundWave"):
@@ -386,7 +399,7 @@ def pak_format(
                             continue
                     package_data = bytearray()
                     try:
-                        if entry.size <= MAX_PACKAGE_BYTES:
+                        if entry.size <= INITIAL_PACKAGE_PROBE_BYTES:
                             copy_pak_entry(
                                 stream,
                                 directory,
@@ -401,7 +414,7 @@ def pak_format(
                                     stream,
                                     directory,
                                     entry,
-                                    MAX_PACKAGE_BYTES,
+                                    INITIAL_PACKAGE_PROBE_BYTES,
                                     archive_key=archive_key,
                                     cancelled=cancelled,
                                 )
@@ -415,6 +428,32 @@ def pak_format(
                     )
                     if not has_soundwave_name and not has_codec_name:
                         continue
+                    if entry.size > INITIAL_PACKAGE_PROBE_BYTES:
+                        try:
+                            package_data = bytearray()
+                            if entry.size <= MAX_PACKAGE_BYTES:
+                                copy_pak_entry(
+                                    stream,
+                                    directory,
+                                    entry,
+                                    package_data.extend,
+                                    archive_key=archive_key,
+                                    cancelled=cancelled,
+                                )
+                            else:
+                                package_data.extend(
+                                    read_head(
+                                        stream,
+                                        directory,
+                                        entry,
+                                        MAX_PACKAGE_BYTES,
+                                        archive_key=archive_key,
+                                        cancelled=cancelled,
+                                    )
+                                )
+                        except (MalformedFormat, UnsupportedFormat) as error:
+                            report(entry.path, error, problems, summary)
+                            continue
                     package = None
                     if export_entry is not None and entry.size <= MAX_PACKAGE_BYTES:
                         try:
@@ -438,7 +477,7 @@ def pak_format(
                             reason = (
                                 f"{kind} .uexp entry is missing"
                                 if export_entry is None
-                                else f"{kind} .uasset exceeds the 1 MiB inspection limit"
+                                else f"{kind} .uasset exceeds the 16 MiB inspection limit"
                                 if entry.size > MAX_PACKAGE_BYTES
                                 else f"{kind} package layout is unsupported"
                             )
@@ -454,23 +493,27 @@ def pak_format(
                             export
                             for export in package.class_exports
                             if export[0] != "SoundWave"
-                            and export[0].endswith("SoundWave")
                         )
                         if (
                             possible_extras
                             and has_codec_name
                             and export_entry is not None
                         ):
-                            valid_ranges, _, _ = subclass_ranges(
-                                package,
-                                export_entry,
-                                bulk_entry,
-                                stream=stream,
-                                directory=directory,
-                                cancelled=cancelled,
-                                candidate_exports=possible_extras,
+                            valid_ranges, unreadable_subclasses, staging_error = (
+                                subclass_ranges(
+                                    package,
+                                    export_entry,
+                                    bulk_entry,
+                                    stream=stream,
+                                    directory=directory,
+                                    cancelled=cancelled,
+                                    candidate_exports=possible_extras,
+                                )
                             )
                             sound_ranges.extend(valid_ranges)
+                            if staging_error is not None:
+                                problems.append(SoundProblem(entry.path, staging_error))
+                                continue
                     else:
                         sound_ranges = []
                         if has_codec_name and export_entry is not None:
@@ -497,7 +540,9 @@ def pak_format(
                     if not sound_ranges and not unreadable_subclasses:
                         continue
                     assert export_entry is not None
-                    if len(sound_ranges) + len(unreadable_subclasses) > 1:
+                    if len(sound_ranges) > 1 or (
+                        not sound_ranges and len(unreadable_subclasses) > 1
+                    ):
                         problems.append(
                             SoundProblem(
                                 entry.path,
@@ -506,6 +551,8 @@ def pak_format(
                                 ),
                             )
                         )
+                        continue
+                    if not sound_ranges and not unreadable_subclasses:
                         continue
                     if not sound_ranges:
                         problems.append(
@@ -517,6 +564,15 @@ def pak_format(
                             )
                         )
                         continue
+                    if unreadable_subclasses:
+                        problems.append(
+                            SoundProblem(
+                                f"{entry.path}::{unreadable_subclasses[0]}",
+                                UnsupportedFormat(
+                                    f"possible SoundWave subclass {unreadable_subclasses[0]} cannot be read"
+                                ),
+                            )
+                        )
                     if not ({"OGG", "OPUS"} & set(package.names)):
                         problems.append(
                             SoundProblem(
