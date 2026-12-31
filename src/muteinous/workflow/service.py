@@ -50,9 +50,17 @@ from muteinous.infrastructure.inference.pipeline import (
     plan_speech_analysis,
     speech_analysis_signature,
 )
+from muteinous.infrastructure.installation.errors import InstallationError
 from muteinous.infrastructure.installation.originals import (
     OriginalUnavailable,
     OriginalView,
+)
+from muteinous.infrastructure.installation.survey import (
+    GameStamp,
+    deserialize_game_stamp,
+    serialize_game_stamp,
+    stamp_survey,
+    survey_game,
 )
 from muteinous.infrastructure.jobs.queue import JobPlan, JobQueue, JobSnapshot, JobState
 from muteinous.infrastructure.persistence.archive_keys import (
@@ -197,6 +205,7 @@ class _ScanAndSpeech:
     speech: SpeechScanResult | None
     formats: tuple[AudioFormat, ...]
     saved: tuple[str, ...]
+    stamp: GameStamp | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +231,7 @@ class Review:
     from_saved: bool = False
     pending: tuple[Occurrence, ...] = ()
     stale: tuple[StaleReason, ...] | None = None
+    stamp: GameStamp | None = None
 
 
 class WorkflowService:
@@ -413,17 +423,26 @@ class GameSession:
 
     def _load_saved(
         self, report: Callable[[Problem], None]
-    ) -> tuple[ScanResult, SpeechScanResult | None] | None:
+    ) -> tuple[ScanResult, SpeechScanResult | None, GameStamp | None] | None:
         persistence = self.persistence
         if persistence is None:
             return None
         try:
-            scan = persistence.load_scan(self.saved_configuration or "")
+            loaded = persistence.load_stamped_scan(self.saved_configuration or "")
         except (StorageError, OSError) as error:
             report(Problem(ProblemKind.SCAN_RESULTS_UNREADABLE, str(error)))
             return None
-        if scan is None:
-            return None
+        else:
+            if loaded is None:
+                return None
+            scan, raw_stamp = loaded
+            try:
+                stamp = (
+                    deserialize_game_stamp(raw_stamp) if raw_stamp is not None else None
+                )
+            except InstallationError as error:
+                stamp = None
+                report(Problem(ProblemKind.GAME_STAMP_UNAVAILABLE, str(error)))
         if scan.reader_revision != READER_REVISION:
             report(
                 Problem(
@@ -453,7 +472,7 @@ class GameSession:
                 )
             else:
                 speech = current_results(scan, stored_speech)
-        return scan, speech
+        return scan, speech, stamp
 
     def _build_review(
         self,
@@ -473,6 +492,7 @@ class GameSession:
         edit_report: EditBasisReport | None,
         report: Callable[[Problem], None],
         compute_stale: bool = True,
+        stamp: GameStamp | None = None,
     ) -> Review:
         language = assess_language(scan)
         classified = (
@@ -563,6 +583,7 @@ class GameSession:
             from_saved,
             pending,
             stale,
+            stamp,
         )
 
     def _scan_and_recognize(
@@ -579,6 +600,11 @@ class GameSession:
         expected_scan = None
         previous_scan = None
         scan_selection_available = persistence is not None
+        try:
+            before_survey = survey_game(self.folder)
+        except OSError as error:
+            before_survey = None
+            report(Problem(ProblemKind.GAME_STAMP_UNAVAILABLE, str(error)))
         if persistence is not None:
             try:
                 expected_scan = persistence.scan_selection()
@@ -662,6 +688,19 @@ class GameSession:
                 self.formats = formats
                 scan_snapshot = submit_scan_job(formats, previous_scan)
                 scan = cast(ScanResult, scan_snapshot.result)
+        stamp: GameStamp | None = None
+        try:
+            after_survey = survey_game(self.folder)
+            if before_survey is None:
+                raise OSError("Could not take the pre-scan game survey")
+            if before_survey.programs != after_survey.programs:
+                raise OSError("Program files changed during the scan")
+            sources = sorted(
+                {str(asset).split("::", 1)[0] for asset in scan.fingerprints}
+            )
+            stamp = stamp_survey(self.folder, sources, after_survey)
+        except (InstallationError, OSError) as error:
+            report(Problem(ProblemKind.GAME_STAMP_UNAVAILABLE, str(error)))
         if persistence is not None and scan_selection_available:
             try:
                 persistence.publish_scan(
@@ -669,6 +708,7 @@ class GameSession:
                     self.saved_configuration or "",
                     expected=expected_scan,
                     is_current=self.folder.is_dir,
+                    stamp=serialize_game_stamp(stamp) if stamp is not None else None,
                 )
                 saved_labels.append("scan results")
             except (StorageError, OSError) as error:
@@ -785,7 +825,7 @@ class GameSession:
                                 report(
                                     Problem(ProblemKind.SPEECH_NOT_SAVED, str(error))
                                 )
-        return _ScanAndSpeech(scan, speech, formats, tuple(saved_labels))
+        return _ScanAndSpeech(scan, speech, formats, tuple(saved_labels), stamp)
 
     def scan(
         self,
@@ -976,6 +1016,7 @@ class GameSession:
             edit_report=None,
             report=report,
             compute_stale=False,
+            stamp=result.stamp,
         )
         edit_report: EditBasisReport | None = None
         if choice_error:
@@ -1023,7 +1064,7 @@ class GameSession:
         saved = self._load_saved(report)
         if saved is None:
             return None
-        scan, speech = saved
+        scan, speech, stamp = saved
         self._reload_settings()
         choices_readable = True
         overrides: tuple[ContextualOverride, ...] = ()
@@ -1079,6 +1120,7 @@ class GameSession:
             from_saved=True,
             edit_report=None,
             report=report,
+            stamp=stamp,
         )
 
     def review(self, *, observer: Observer = lambda _e: None) -> Review | None:
@@ -1206,6 +1248,7 @@ class GameSession:
                 from_saved=True,
                 edit_report=None,
                 report=report,
+                stamp=view.stamp,
             )
 
     def set_choices(
@@ -1300,6 +1343,7 @@ class GameSession:
                 from_saved=review.from_saved,
                 edit_report=None,
                 report=report,
+                stamp=review.stamp,
             )
             return rebuilt
 

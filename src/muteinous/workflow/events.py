@@ -37,6 +37,7 @@ class ProblemKind(StrEnum):
     REVIEW_OUTDATED = "review-outdated"
     EDIT_BASIS_UNREADABLE = "edit-basis-unreadable"
     EDIT_BASIS_NOT_SAVED = "edit-basis-not-saved"
+    GAME_STAMP_UNAVAILABLE = "game-stamp-unavailable"
 
 
 @dataclass(frozen=True, slots=True)
