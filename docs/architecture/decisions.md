@@ -36,6 +36,8 @@ The [2026-12-30 long-clip in-flight amendment (#381)](decisions-amendments-decem
 
 The [2026-12-30 first usable version amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449) refines D17, D19, D159 and D160 and adds requirements without new D-numbers. The [2026-12-30 game-file replacement amendment (#449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449) amends D135.
 
+The [2026-12-30 desktop UI design amendment (#479)](decisions-amendments-december.md#amendment-2026-12-30-desktop-ui-design-479) grants limited prototype/design publication permission and settles presentation only; it changes no D-number text.
+
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
 
 The [2026-12-23 vgmstream r2168 amendment](decisions-amendments-december.md#amendment-2026-12-23-use-the-official-vgmstream-r2168-release-for-wwise-reading-64), as widened by the [2026-12-24 amendment](decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236), provisionally approves the pinned binary on demand for Wwise reading and, more widely, formats PyAV cannot read; accepted rights questions remain unresolved.
@@ -1277,6 +1279,8 @@ Related amendments: [2026-12-11 word-catalog amendment](decisions-amendments-dec
 #### [Amendment 2026-12-30: first usable version choices (#449)](decisions-amendments-december.md#amendment-2026-12-30-first-usable-version-choices-449)
 
 #### [Amendment 2026-12-30: experimental installation may replace a game file (D135, #449)](decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449)
+
+#### [Amendment 2026-12-30: desktop UI design (#479)](decisions-amendments-december.md#amendment-2026-12-30-desktop-ui-design-479)
 
 ## [Amendment 2026-12-05: speech-analysis throughput resource declaration and preparation identity](decisions-amendments-december.md#amendment-2026-12-05-speech-analysis-throughput-resource-declaration-and-preparation-identity)
 

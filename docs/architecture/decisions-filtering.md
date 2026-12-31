@@ -73,6 +73,8 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 
 ### D176 — Required context model and narrow initial contextual review
 
+> **Later amendment:** The [2026-12-30 desktop UI design amendment (#479)](decisions-amendments-december.md#amendment-2026-12-30-desktop-ui-design-479) settles presentation only; per-line Censor/Keep/reset remains limited to valid contextual model decisions, and D159 deferrals stand.
+
 > **Current interpretation:** [Amendment 2026-12-08](decisions-amendments-december.md#amendment-2026-12-08-speech-recognition-and-context-judgment-run-on-the-cpu) supersedes the GPU parts: speech recognition and context judgment run on the CPU only.
 >
 > **Later amendment:** [Amendment 2026-12-28: inactive contextual overrides apply again when their inputs return (#98)](decisions-amendments-december.md#amendment-2026-12-28-inactive-contextual-overrides-apply-again-when-their-inputs-return-98) clarifies reactivation when the same source and judge input return.

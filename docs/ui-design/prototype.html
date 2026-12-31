@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muteinous UI prototype</title>
+
+<style>
+/* Layout: desktop app window. Navy title bar with brand and breadcrumbs, icon sidebar, tinted work area holding card surfaces. Colours are the prototype's original blue palette. */
+:root{color-scheme:light;
+--bg:#e8ebf0;--surf:#ffffff;--surf2:#f3f5f9;--surf3:#e6eaf0;--work:#f3f5f9;--line:#cfd5df;--line2:#b9c1ce;
+--text:#1a1d24;--muted:#555d6b;--acc:#1f5fbf;--acc-h:#194f9f;--acc-t:#ffffff;--acc-soft:#dce8fb;--head:#16346b;--head-t:#ffffff;
+--warn-bg:#fbebd2;--warn-line:#efd09d;--warn-t:#6b3d00;--err-bg:#fbe0e0;--err-line:#efbcbc;--err-t:#7a1717;
+--ok-bg:#dcf1e1;--ok-line:#b3dcbe;--ok-t:#14532d;--info-bg:#dce8fb;--info-line:#bcd2f5;--info-t:#1a1d24;
+--xp-bg:#ffe08a;--xp-t:#5a4200;--toast-bg:#16346b;--toast-t:#ffffff;
+--knob:#ffffff;--scrim:rgba(12,15,20,.45);
+--sh1:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);--sh2:0 18px 48px rgba(16,24,40,.14);
+--f-ui:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;--r-s:8px;--r-m:12px;--r-l:16px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+--bg:#14171d;--surf:#1d222b;--surf2:#262c37;--surf3:#2e3542;--work:#14171d;--line:#3a4252;--line2:#4a5466;
+--text:#e8ebf1;--muted:#a3acbb;--acc:#6ea2ff;--acc-h:#94bbff;--acc-t:#0b1a33;--acc-soft:#22385e;--head:#0f2347;--head-t:#ffffff;
+--warn-bg:#4a3512;--warn-line:#6b4f1f;--warn-t:#ffd99a;--err-bg:#4d1f1f;--err-line:#6e3030;--err-t:#ffb4b4;
+--ok-bg:#16402a;--ok-line:#22603e;--ok-t:#a9e8bd;--info-bg:#22385e;--info-line:#2f4b7a;--info-t:#e8ebf1;
+--xp-bg:#6b5300;--xp-t:#ffe9a8;--toast-bg:#0f2347;--toast-t:#ffffff;
+--knob:#ffffff;--scrim:rgba(0,0,0,.6);--sh1:0 1px 2px rgba(0,0,0,.35);--sh2:0 18px 48px rgba(0,0,0,.55)}}
+:root[data-theme="dark"]{color-scheme:dark;
+--bg:#14171d;--surf:#1d222b;--surf2:#262c37;--surf3:#2e3542;--work:#14171d;--line:#3a4252;--line2:#4a5466;
+--text:#e8ebf1;--muted:#a3acbb;--acc:#6ea2ff;--acc-h:#94bbff;--acc-t:#0b1a33;--acc-soft:#22385e;--head:#0f2347;--head-t:#ffffff;
+--warn-bg:#4a3512;--warn-line:#6b4f1f;--warn-t:#ffd99a;--err-bg:#4d1f1f;--err-line:#6e3030;--err-t:#ffb4b4;
+--ok-bg:#16402a;--ok-line:#22603e;--ok-t:#a9e8bd;--info-bg:#22385e;--info-line:#2f4b7a;--info-t:#e8ebf1;
+--xp-bg:#6b5300;--xp-t:#ffe9a8;--toast-bg:#0f2347;--toast-t:#ffffff;
+--knob:#ffffff;--scrim:rgba(0,0,0,.6);--sh1:0 1px 2px rgba(0,0,0,.35);--sh2:0 18px 48px rgba(0,0,0,.55)}
+[hidden]{display:none!important}*{box-sizing:border-box}
+body{margin:0;padding:20px 16px;background:var(--bg);color:var(--text);font-family:var(--f-ui);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a{color:var(--acc);text-underline-offset:2px}
+/* prototype chrome (outside the app window) */
+.tools{max-width:1100px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.85rem}
+.tools .lead{flex:1 1 100%;color:var(--muted)}
+.tools button,.tools select{background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-weight:500}
+.tools select{border-radius:var(--r-s)}
+.tools button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);color:var(--text)}
+details.scen{max-width:1100px;margin:0 auto 12px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r-m);padding:10px 14px;font-size:.85rem}
+details.scen summary{cursor:pointer;font-weight:600}
+.scgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}
+.scgrid label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.scgrid select{padding:6px 8px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--surf)}
+.scgrid button{background:var(--surf2);border:1px solid var(--line);border-radius:var(--r-s);padding:7px 10px;text-align:left}
+.notes{max-width:1100px;margin:0 auto 12px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r-m);padding:12px 16px;font-size:.85rem}
+.notes ul{margin:4px 0 0;padding-left:20px}
+/* app window */
+.window{max-width:1100px;margin:auto;background:var(--surf);border-radius:var(--r-l);overflow:hidden;min-height:660px;box-shadow:var(--sh2);position:relative;border:1px solid var(--line)}
+.body{display:flex;min-height:602px}
+.side{width:212px;flex:none;background:var(--surf2);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;align-items:center;gap:10px;width:172px;flex:none;font-weight:700;font-size:1.02rem;letter-spacing:-.01em}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.16);color:var(--head-t);display:grid;place-items:center;flex:none}
+#nav{display:flex;flex-direction:column;gap:2px}
+#nav button{display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:9px 10px;width:100%;border-radius:var(--r-s);color:var(--muted);font-weight:550}
+#nav button svg{flex:none}
+#nav button:hover{background:var(--surf3);color:var(--text)}
+#nav button[aria-current=page]{background:var(--acc-soft);color:var(--text)}
+#nav button[aria-current=page] svg{color:var(--acc)}
+#nav button.blocked{opacity:.45;cursor:not-allowed}
+.col{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--work)}
+.header{display:flex;gap:16px;align-items:center;justify-content:space-between;min-height:58px;padding:10px 20px;background:var(--head);color:var(--head-t)}
+.header nav{flex:1;min-width:0;font-size:.9rem;opacity:.95}
+.header nav>:last-child{font-weight:600}
+.header .crumb{background:none;border:0;padding:2px 4px;margin:0 -4px;border-radius:6px;color:inherit;opacity:.8}
+.header .crumb:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}
+.header .sep{opacity:.5;margin:0 8px}
+.header .hbtn{display:inline-flex;align-items:center;gap:6px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.4);border-radius:var(--r-s);padding:6px 12px;font-weight:550;font-size:.88rem}
+.header .hbtn:hover{background:rgba(255,255,255,.12)}
+.header :focus-visible{outline-color:var(--head-t)}
+#menuBtn{display:none}
+.content{padding:28px;flex:1;min-width:0}
+.content>*{max-width:820px}
+h1{font-size:1.6rem;line-height:1.25;font-weight:700;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+h1 small{font-size:.95rem;font-weight:500;letter-spacing:0}
+h2{font-size:1.18rem;line-height:1.3;font-weight:650;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance}
+h3{font-size:.95rem;font-weight:650;margin:20px 0 8px}
+p{margin:6px 0 12px}.muted{color:var(--muted)}.small{font-size:.85rem}
+.eyebrow{font-size:.74rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin:0 0 4px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r-l);padding:22px;margin:16px 0;box-shadow:var(--sh1)}
+.card.lead{border-color:var(--acc)}
+.row{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:7px 16px;border-radius:10px;background:var(--acc);color:var(--acc-t);border:1px solid transparent;font-weight:600;margin:4px 8px 4px 0;transition:background-color .15s,border-color .15s,box-shadow .15s}
+.btn:hover{background:var(--acc-h)}
+.btn.sec{background:var(--surf);color:var(--text);border-color:var(--line2);box-shadow:var(--sh1)}
+.btn.sec:hover{background:var(--surf2);border-color:var(--muted)}
+.btn.danger{background:var(--err-bg);color:var(--err-t);border-color:var(--err-t)}
+.btn.danger:hover{background:var(--err-bg);filter:brightness(.96)}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.btn:disabled:hover{background:var(--acc)}.btn.sec:disabled:hover{background:var(--surf);border-color:var(--line2)}
+.linkbtn{display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--acc);padding:4px 0;font-weight:600}
+.linkbtn:hover{text-decoration:underline;text-underline-offset:2px}
+/* status pills */
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:600;line-height:1;padding:5px 10px;border-radius:999px;background:var(--surf3);color:var(--text);margin-right:4px;vertical-align:middle;white-space:nowrap}
+.src .chip::before{display:none}.src .chip.ok,.src .chip.warn,.src .chip.bad{padding-left:10px}
+.chip::before{display:none}
+.chip.warn{background:var(--warn-bg);color:var(--warn-t)}.chip.bad{background:var(--err-bg);color:var(--err-t)}.chip.ok{background:var(--ok-bg);color:var(--ok-t)}
+.chip.acc{background:var(--acc-soft);color:var(--text)}
+h1 .chip{font-size:.78rem;letter-spacing:0}
+/* callouts */
+.msg{padding:12px 14px;border-radius:var(--r-m);margin:12px 0;border:1px solid transparent;font-size:.92rem}
+.msg.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-t)}.msg.bad{background:var(--err-bg);border-color:var(--err-line);color:var(--err-t)}.msg.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok-t)}.msg.info{background:var(--info-bg);border-color:var(--info-line);color:var(--info-t)}
+.msg>p{margin:6px 0 0}.msg>strong{display:block}.msg ul{margin:6px 0 0;padding-left:1.3em}.msg{position:relative}.msgx{position:absolute;top:-10px;right:-10px;width:22px;height:22px;padding:0;border:1px solid;border-color:inherit;border-radius:50%;background:inherit;color:inherit;font-size:1rem;line-height:1;cursor:pointer;opacity:.7;display:flex;align-items:center;justify-content:center}.msgx:hover{opacity:1;filter:brightness(.93)}.msgx:focus-visible{outline:2px solid var(--acc);outline-offset:1px;opacity:1}.msg-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.msg-actions .btn{margin:0}.msg>details{margin-top:12px}.msg .btn{margin-top:8px}
+details summary{cursor:pointer;font-weight:600}
+/* fields */
+.field{display:block;margin:12px 0;font-weight:550;font-size:.9rem}
+.field select,.field input[type=search],.field input[type=text]{display:block;width:100%;max-width:360px;min-height:40px;padding:8px 12px;margin-top:6px;background:var(--surf);border:1px solid var(--line2);border-radius:10px;font-weight:400;font-size:.95rem}
+.field select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a92a0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+.field input[type=search]{max-width:100%}
+.field select:focus,.field input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.inline{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+/* tables */
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:.92rem;background:var(--surf);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child>th,tr:last-child>td{border-bottom:0}
+th{font-weight:500;color:var(--muted)}
+th[scope=row]{width:38%}
+td{font-weight:550}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}tr.tot td{font-weight:700}
+/* progress */
+.bar{height:6px;background:var(--surf3);border-radius:999px;margin:18px 0;overflow:hidden;max-width:520px}.bar:before{content:"";display:block;width:35%;height:100%;background:var(--acc);border-radius:999px;animation:slide 1.4s ease-in-out infinite alternate}
+@keyframes slide{to{transform:translateX(185%)}}
+/* masked words and review list */
+.scroll{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-m);background:var(--surf)}
+.line{padding:16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}.line:last-child{border-bottom:0}
+.line .quote{font-size:1rem}
+.mask.quiet,strong.quiet{opacity:.45}.mrow{display:flex;gap:8px 14px;justify-content:flex-start;align-items:center;flex-wrap:wrap;font-size:.85rem;background:var(--surf2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.mlab{font-weight:600;white-space:nowrap}.mnum{display:inline-flex;align-items:center;justify-content:center;min-width:1.4em;height:1.4em;padding:0 .35em;border-radius:999px;background:var(--acc);color:var(--acc-t);font-size:.72rem;font-weight:700;line-height:1}.quote .mnum{margin-left:.3em;vertical-align:.2em}
+.mask{display:inline-block;min-width:4.6em;height:1.05em;vertical-align:-.17em;border-radius:5px;color:transparent;overflow:hidden;background:repeating-linear-gradient(135deg,var(--line2) 0 6px,var(--surf3) 6px 12px)}
+/* segmented controls (buttons and radios) */
+.seg,.pills{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--surf3);border-radius:11px}
+.seg button,.pill{position:relative;display:inline-flex;align-items:center;background:transparent;border:0;padding:6px 12px;border-radius:8px;font-size:.85rem;font-weight:600;color:var(--muted);transition:background-color .15s,color .15s,box-shadow .15s}
+.mctl{display:inline-flex;align-items:center;gap:6px}.undo{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surf);color:var(--acc);cursor:pointer;transition:background-color .15s}.undo:hover{background:var(--acc-soft)}
+.seg button:hover,.pill:hover{color:var(--text)}
+.seg button[aria-pressed=true],.pill:has(input:checked){background:var(--surf);color:var(--text);box-shadow:var(--sh1),0 0 0 1px var(--line)}
+.pill input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.pill:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:1px}
+.pill:has(input:disabled){opacity:.4}.pill:has(input:disabled) input{cursor:not-allowed}
+.pills.off{opacity:.55}
+/* option cards (filtering level) */
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 8px;padding:0;border:0}
+.opts legend{padding:0;margin-bottom:10px;font-weight:600;font-size:.9rem}
+.wizcard>h2.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.wizcard>.eyebrow{margin:0 0 12px}
+.wizcard>.wiz+h2+*{margin-top:24px}
+.opt{position:relative;display:flex;flex-direction:column;gap:8px;padding:16px;border:1.5px solid var(--line);border-radius:14px;background:var(--surf);transition:border-color .15s,box-shadow .15s,background-color .15s}
+.opt:hover{border-color:var(--line2)}
+.opt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
+.opt:has(input:checked){border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.opt:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:3px}
+.opt-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opt-t{font-weight:700;font-size:1rem}
+.opt-d{color:var(--muted);font-size:.85rem;line-height:1.4}
+.tick{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;flex:none;transition:all .15s}
+.tick::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc-t);transform:scale(0);transition:transform .15s}
+.opt:has(input:checked) .tick{background:var(--acc);border-color:var(--acc)}
+.opt:has(input:checked) .tick::after{transform:scale(1)}
+.meter{display:flex;gap:4px;align-items:flex-end;height:14px}
+.meter i{width:6px;border-radius:2px;background:var(--line)}
+.meter i:nth-child(1){height:6px}.meter i:nth-child(2){height:10px}.meter i:nth-child(3){height:14px}
+.meter i.on{background:var(--acc)}
+/* treatment panels and switches */
+.treat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:12px}
+.tpanel{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--surf);display:flex;flex-direction:column;gap:12px;min-width:0}
+.swrow{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer}
+.swrow .t{font-weight:650}.swrow .d{display:block;font-size:.82rem;color:var(--muted);font-weight:400}
+input.sw{appearance:none;-webkit-appearance:none;flex:none;width:42px;height:24px;margin:0;border-radius:999px;background:var(--line2);position:relative;cursor:pointer;transition:background-color .2s}
+input.sw::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--knob);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+input.sw:checked{background:var(--acc)}input.sw:checked::before{transform:translateX(18px)}
+input.sw:disabled{opacity:.4;cursor:not-allowed}
+.swrow:has(input:disabled){cursor:not-allowed}
+/* plain checkboxes and radios that remain (license acceptance, cleanup list, scenarios) */
+input[type=checkbox]:not(.sw),input[type=radio]{appearance:none;-webkit-appearance:none;flex:none;width:18px;height:18px;margin:0 8px 0 0;border:1.5px solid var(--line2);background:var(--surf);display:inline-grid;place-content:center;vertical-align:-4px;cursor:pointer;transition:background-color .12s,border-color .12s}
+input[type=checkbox]:not(.sw){border-radius:5px}input[type=radio]{border-radius:50%}
+input[type=checkbox]:not(.sw)::before{content:"";width:10px;height:10px;transform:scale(0);transition:transform .12s;background:var(--acc-t);clip-path:polygon(14% 44%,0 65%,50% 100%,100% 16%,80% 0%,43% 62%)}
+input[type=radio]::before{content:"";width:8px;height:8px;border-radius:50%;transform:scale(0);transition:transform .12s;background:var(--acc-t)}
+input[type=checkbox]:not(.sw):checked,input[type=radio]:checked{background:var(--acc);border-color:var(--acc)}
+input[type=checkbox]:not(.sw):checked::before,input[type=radio]:checked::before{transform:scale(1)}
+.chk{display:flex;align-items:center;gap:2px;margin:10px 0;cursor:pointer}
+label:has(>input.cl){display:flex!important;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:8px 0!important;cursor:pointer}
+label:has(>input.cl:checked){border-color:var(--acc);background:var(--acc-soft)}
+/* stepper */
+.wiz{list-style:none;display:flex;align-items:center;padding:0;margin:0 0 26px}
+.wiz li{display:flex;align-items:center;gap:10px;font-size:.86rem;color:var(--muted);font-weight:550;min-width:0}
+.wiz li:not(:last-child){flex:1}
+.wiz li:not(:last-child)::after{content:"";flex:1;min-width:14px;height:2px;margin:0 12px 0 2px;border-radius:2px;background:var(--line)}
+.wiz li.done::after{background:var(--acc)}
+.wiz .dot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line2);background:var(--surf);font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+.wiz li.cur{color:var(--text);font-weight:650}
+.wiz li.cur .dot{background:var(--acc);border-color:var(--acc);color:var(--acc-t);box-shadow:0 0 0 4px var(--acc-soft)}
+.wiz li.done .dot{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+.wiz .lbl{white-space:nowrap}
+.wizcard{padding:26px 28px}
+.wiznav{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.wiznav [data-wiz=back]{margin-right:auto}
+.wiznav .btn{margin:0}
+.exrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.btn.sm{min-height:34px;padding:5px 12px;margin:0;font-size:.85rem}
+.exrow .pill{padding:6px 9px}.exrow .btn.sm{padding:5px 10px;font-size:.8rem;white-space:nowrap}
+/* content source row (step 1) */
+.src{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surf);margin:4px 0 12px}
+.src-ic{width:40px;height:40px;border-radius:10px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;flex:none}
+.src-b{flex:1;min-width:0}
+.src-t{font-weight:650}
+.src .chip{margin:0}
+.tipbtn{width:14px;height:14px;border-radius:50%;border:1px solid var(--acc);background:transparent;color:var(--acc);font:inherit;font-size:9px;font-weight:700;line-height:1;display:inline-grid;place-items:center;cursor:pointer;padding:0;flex:none;align-self:flex-start;position:relative;top:-2px;margin-left:-4px}
+#tour .tring{position:absolute;z-index:55;border-radius:12px;box-shadow:0 0 0 3px var(--acc),0 0 0 9999px rgba(10,14,22,.5);pointer-events:none}#tour .tbub{position:absolute;z-index:56;display:flex;gap:12px;box-sizing:border-box;width:min(360px,calc(100vw - 24px));padding:14px 16px;background:var(--surf);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh2)}#tour .tgfx{flex:none;width:44px;height:44px;border-radius:10px;background:var(--surf2);color:var(--acc);display:grid;place-items:center}#tour .tbody{min-width:0}#tour .tbody p{margin:4px 0 0;font-size:.9rem}#tour .tbody .eyebrow{margin:0 0 4px}#tour .tbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#tour .tarrow{position:absolute;width:14px;height:14px;background:var(--surf);border:1px solid var(--line);transform:rotate(45deg)}#tour .tbub.up .tarrow{top:-8px;border-right:0;border-bottom:0}#tour .tbub.down .tarrow{bottom:-8px;border-left:0;border-top:0}
+.warnrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.warnwrap{display:inline-flex;align-items:flex-start;gap:4px}.warnwrap .tipbtn{margin-left:0}
+.tipbtn.warn{border-color:var(--err-t);color:var(--err-t)}.tipbtn.warn:hover,.tipbtn.warn[aria-expanded=true]{background:var(--err-bg)}
+.tipbtn::after{content:"";position:absolute;inset:-9px}
+.tippop{position:fixed;z-index:60;max-width:min(300px,calc(100vw - 24px));padding:10px 12px;border-radius:10px;background:var(--surf);color:var(--text);border:1px solid var(--line);box-shadow:var(--sh2);font-size:13.5px;line-height:1.45}
+.tipbtn:hover,.tipbtn[aria-expanded=true]{background:var(--acc-soft)}
+.src-r{display:flex;align-items:center;gap:8px;flex:none}
+.quote .tipbtn{vertical-align:text-top;top:0;margin-left:3px}
+.lvlist{display:grid;gap:6px;margin:0 0 14px}.lvlist p{margin:0}
+.lvt-wrap table{white-space:nowrap}.lvt-wrap td.off{opacity:.55}.lvt-wrap .lvst{margin-top:8px}.lvt-wrap .chip::before{display:none}.lvt-wrap .chip.ok{padding-left:10px}.lvt-wrap th:first-child{width:1%}.lvt-wrap td{vertical-align:top}.lvt-wrap .ex{display:inline-block;white-space:nowrap;margin:2px 8px 2px 0}
+.opt-t .tipbtn{vertical-align:text-top;top:0;margin-left:6px}
+.opts>.tipbox{grid-column:1/-1;margin:0}
+.swrow .tipbtn{vertical-align:text-top;top:0;margin-left:5px}
+.tool .tipbtn{vertical-align:text-top;top:0;margin-left:4px;margin-right:4px}
+.tpanel .tipbox{margin:8px 0 10px}
+.stl{display:flex;align-items:flex-start;gap:6px;margin-bottom:6px}
+.stl+.tipbox{margin:0 0 8px}
+.tipbox{margin:6px 0 0;padding:10px 12px;border-radius:10px;background:var(--acc-soft);font-size:13.5px}
+@media (max-width:520px){.src{flex-wrap:wrap}}
+/* games list */
+.gl{display:flex;gap:14px;align-items:center;min-width:0}
+td .tipbtn{vertical-align:text-top;top:0;margin-left:3px;margin-right:3px}
+.gbanner{margin:0 0 14px}.gbanner strong{display:block;font-size:1.05rem}.gbanner p{margin:4px 0 0}
+.pt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.gstat{margin:0 0 12px}.gstat .chip{margin:0}
+.tool{padding:14px 0;border-top:1px solid var(--line)}.tool:first-of-type{border-top:0;padding-top:4px}.tool .swrow{margin:12px 0 0;background:var(--surf2);border-radius:var(--r-m);padding:10px 12px}
+.gcard{cursor:pointer;justify-content:space-between;align-items:center;transition:border-color .12s,box-shadow .12s,background .12s}.gcard:hover{border-color:var(--acc);background:var(--surf2);box-shadow:var(--sh2,var(--sh1))}.gcard:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.gchev{font-size:1.8rem;line-height:1;color:var(--acc);padding-left:12px}
+.gtile{width:44px;height:44px;border-radius:12px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:750;font-size:1.05rem;flex:none}
+.gmeta{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#list .card{padding:16px 18px;margin:10px 0}
+/* misc */
+.xp{display:none;font-size:.7rem;background:var(--xp-bg);color:var(--xp-t);padding:2px 8px;border-radius:999px;margin-left:6px;font-weight:650;vertical-align:middle;letter-spacing:.01em}
+body.showxp .xp{display:inline-block}
+.proto{border:1px dashed var(--line2);border-radius:var(--r-m);padding:14px;margin-top:20px;font-size:.85rem;background:var(--surf)}
+.overlay{position:fixed;inset:0;background:var(--scrim);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+#keyMsg{margin-top:12px}#keyMsg:empty{display:none}#keyMsg p{margin:4px 0 0}.dialog input[aria-invalid=true]{border-color:var(--err-t);box-shadow:0 0 0 3px var(--err-bg)}
+.cslide{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surf2)}.cs-h{display:flex;align-items:flex-start;gap:6px}.slider{display:flex;align-items:center;gap:14px;margin:14px 0}.slider input[type=range]{flex:1;min-width:0;accent-color:var(--acc);height:28px}.sval{min-width:3.2em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.card h2:has(.tipbtn){display:flex;align-items:flex-start;gap:6px}
+.dialog h2:has(.tipbtn){display:flex;align-items:flex-start;gap:6px}
+.dialog{background:var(--surf);border-radius:18px;max-width:500px;width:100%;padding:24px;border:1px solid var(--line);box-shadow:var(--sh2);max-height:90vh;overflow:auto}
+.dialog h2{font-size:1.2rem}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-t);padding:11px 16px;border-radius:12px;z-index:11;max-width:90vw;box-shadow:var(--sh2);font-weight:550;font-size:.92rem}
+#toast:empty{display:none}
+.closed{position:absolute;inset:0;background:var(--surf);z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 16px;flex-wrap:wrap}.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 12px;margin-bottom:-1px;color:var(--muted);font-weight:600}.tabs button:hover{color:var(--text)}.tabs button[aria-selected=true]{border-bottom-color:var(--acc);color:var(--text)}.catsel{display:none}
+details.ctxh{margin:6px 0;font-size:.86rem}details.ctxh summary{cursor:pointer;color:var(--acc)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;margin:12px 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.bar:before{animation:none}}
+@media (max-width:860px){.opts{grid-template-columns:1fr}.treat{grid-template-columns:1fr}.wiz li:not(.cur) .lbl{display:none}}
+@media (max-width:520px){.wiz .lbl{display:none}}
+#main:focus{outline:none}
+@media (max-width:700px){body{padding:10px 8px}.tabs{display:none}.catsel{display:block}#menuBtn{display:inline-flex}.body{display:block}.side{width:auto;display:none;border-right:0;border-bottom:1px solid var(--line);padding:12px}.side:has(#nav.open){display:flex}.header .brand{display:none}.header{padding:10px 14px}.content{padding:18px 14px}.wizcard{padding:18px}h1{font-size:1.35rem}}
+</style></head><body>
+<div class="tools">
+<span class="lead"><strong>Exploratory prototype.</strong> Simulated data only: no game files, saved scan results or audio. Layout, wording and the blue palette are placeholders, not decisions. <a href="#" id="readme">Scope notes</a></span>
+<button type="button" id="tNotes" aria-pressed="false">Spec notes</button>
+<button type="button" id="tXp" aria-pressed="false">Mark exploratory</button>
+<label>Jump to <select id="jump" aria-label="Jump to a screen"></select></label>
+<button type="button" id="closeApp">Close app</button>
+<button type="button" id="secondLaunch">Launch another copy</button>
+</div>
+<div class="notes" id="notes" hidden></div>
+<details class="scen"><summary>Scenarios (set up situations that are hard to reach by clicking)</summary><div class="scgrid" id="scen"></div></details>
+<div class="window">
+<header class="header"><button type="button" class="hbtn" id="menuBtn" aria-expanded="false" aria-controls="nav"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>Menu</button><div class="brand"><span class="mark"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path d="M15.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></span>Muteinous</div><nav id="crumbs" aria-label="Breadcrumb"></nav><button type="button" class="hbtn" id="back"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Back</button></header>
+<div class="body"><aside class="side"><nav id="nav" aria-label="Main navigation"></nav></aside>
+<div class="col">
+<main class="content" id="main" tabindex="-1"></main></div></div>
+<div class="closed" id="closed" hidden><h2>Muteinous closed (simulated)</h2><p class="muted" id="closedWhy"></p><button type="button" class="btn" id="reopen">Reopen</button></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="modalRoot"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const LEVELS=['Light','Moderate','Strict'];
+const VT=['Silence','Beep','Reversed'];const VT_OK=['Silence'];
+const LEVEL_DESC={Light:'Censors strong and severe profanity, strong and severe sexual-anatomical terms, strong and severe slurs, and some moderate slurs.',Moderate:'Censors everything Light does, plus moderate profanity, crude and sexual-anatomical terms, all moderate slurs, and some moderate deity terms.',Strict:'Censors everything, including mild terms and the remaining deity terms.'};
+const TOOLS={censor:{name:'Speech recognizer',size:'about 661 MB',license:'CC-BY-4.0 (NVIDIA parakeet-tdt-0.6b-v2; int8 ONNX conversion by sherpa-onnx/k2-fsa)',req:true,why:'Muteinous needs it to find and transcribe speech in game audio. Without it a scan can’t analyse speech.'},align:{name:'Word aligner',size:'about 378 MB',license:'Apache-2.0, inherited from its base model facebook/wav2vec2-base-960h; the converted artifact declares no licence and none has been verified',req:true,why:'Muteinous needs it to place each recognised word in time, so a word can be censored at the right moment. Without it a scan can’t analyse speech.'},ctx:{name:'Context model · Phi-4-mini',size:'about 4.92 GB',license:'MIT',req:true,why:'Muteinous needs it to decide whether each match is used as a swear word, by reading the words around it. Without it a scan still runs, but there are no decisions, Close calls or Apply.'},vgm:{name:'vgmstream r2168',size:'about 4.6 MB download · 11 MB unpacked',license:'vgmstream (ISC-style); FFmpeg libraries and libmpg123 (LGPL 2.1); libvorbis, CELT and Speex (BSD-style)',rights:'Includes decoders with unresolved rights questions: G.719, Wwise Vorbis codebooks, ATRAC9, G.722.1 and Bink Audio. Provisional use for Wwise, FMOD/FSB, ISACT and SEAD audio reading only.',req:false}};
+const UNC=[
+{id:'u1',parts:['I told you not to ',0,' with that.'],m:[{id:'u1a',src:'ctx',min:0,conf:38,an:'censor',w:'example-word-1'}],audio:true},
+{id:'u2',parts:['That was a ',0,' idea, and a ',1,' one.'],m:[{id:'u2a',src:'ctx',min:1,conf:47,an:'censor',w:'example-word-2'},{id:'u2b',src:'ctx',min:2,conf:22,an:'censor',w:'example-word-3'}],audio:true},
+{id:'u3',parts:['Why would anyone ',0,' there?'],m:[{id:'u3a',src:'ctx',min:1,conf:41,an:'censor',w:'example-word-4'}],audio:true,lost:true},
+{id:'r1',parts:[0,' off, you ',1,' fool.'],m:[{id:'r1a',src:'rule',min:0,conf:100,an:'censor',w:'example-word-5'},{id:'r1b',src:'rule',min:0,conf:100,an:'censor',w:'example-word-6'}],audio:true},
+{id:'c1',parts:['Well, ',0,' me.'],m:[{id:'c1a',src:'ctx',min:0,conf:81,an:'censor',w:'example-word-7'}],audio:true},
+{id:'c2',parts:[0,' said the stranger.'],m:[{id:'c2a',src:'ctx',min:0,conf:66,an:'leave',w:'example-word-8'}],audio:true}];
+const LVDESC=LEVEL_DESC;
+const LVEX=[['Profanity',[['crap','mild',['Strict']],['damn','mild',['Strict']],['bastard','moderate',['Moderate','Strict']],['bitch','moderate',['Moderate','Strict']],['skank','moderate',['Moderate','Strict']],['shit','strong',['Light','Moderate','Strict']],['wanker','strong',['Light','Moderate','Strict']],['fuck','severe',['Light','Moderate','Strict']]]],['Slurs',[['dyke','strong',['Light','Moderate','Strict']],['retard','strong',['Light','Moderate','Strict']]]],['Sexual-anatomical terms',[['boobs','moderate',['Moderate','Strict']],['slut','strong',['Light','Moderate','Strict']]]],['Deity terms',[['lord','mild',['Strict']],['oh my god','moderate',['Strict']],['jesus','moderate',['Strict']],['goddamn','moderate',['Moderate','Strict']],['goddammit','moderate',['Moderate','Strict']]]]];
+function lvPick(){const hl=S.helpLevel||S.settings.level;return `<div class="row"><div class="seg" role="group" aria-label="Filtering level shown in the table">${LEVELS.map(l=>`<button type="button" data-act="helpLevel" data-arg="${l}" aria-pressed="${hl===l}">${l}</button>`).join('')}</div></div><p style="margin:10px 0 14px">${LVDESC[hl]}</p>`}
+function lvTable(){const hl=S.helpLevel||S.settings.level;const cell=(ps,l)=>ps.includes(l)?'<span class="chip ok">Yes</span>':'<span class="chip">No</span>';return `<div class="lvt-wrap" style="overflow-x:auto;margin-top:10px"><table><caption class="small muted" style="text-align:left">Each row is one entry of the core word list in the word catalog. Yes means that level censors the word.</caption><thead><tr><th scope="col">Word</th><th scope="col">Tier</th>${LEVELS.map(l=>`<th scope="col"${l===hl?' aria-current="true"':''}>${l}</th>`).join('')}</tr></thead><tbody>${LVEX.map(([cat,rows])=>`<tr><th scope="rowgroup" colspan="5">${cat}</th></tr>${rows.map(([w,tier,ps])=>`<tr><th scope="row">${S.helpReveal?`<strong class="ex">${w}</strong>`:'<span class="mask ex" aria-label="masked word">▇▇▇▇▇</span>'}</th><td>${tier}</td>${LEVELS.map(l=>`<td class="${l===hl?'on':''}">${cell(ps,l)}</td>`).join('')}</tr>`).join('')}`).join('')}</tbody></table></div>`}
+const NOTES={
+ home:[['Decided','First open shows a window for each required model: speech recognizer, word aligner and context model. Each shows its size and licence and offers Download or Later. Nothing downloads without your consent. Wording and layout are exploratory.'],['Decided','Automatic discovery covers Steam, Epic and GOG only. It runs in the background, including on first launch, and never blocks navigation. Games appear as they are found; Home also offers Rescan. Choose a folder adds one game and does not start a scan.'],['Decided','Incomplete discovery keeps known entries and shows a persistent warning. Failure, still running and “no games found” look different. Closing during discovery alone gives no warning.'],['Exploring','Progress and wording. There is no Home attention list in the first version.']],
+games:[['Decided','Searchable list. Each installation shows concise detection facts and independent installation availability. A game with lines left out after Apply shows Partly censored, never a plain Censored label.']],
+game:[['Decided','The game page is a four-step process: 1 Scan, 2 Filtering, 3 Close calls, 4 Summary, where Apply is. Pages have no visible title; the status label stays. Outcomes, retry offers and recovery stay above the steps. Previous and Next move between steps. Remove censoring sits on the applied dashboard or in the status banner when the state is changed or unknown. It is hidden while recovery is unresolved, and it is confirmed first.'],['Decided','Scan: no saved scan results ship with Muteinous. On opening, the step shows whether an earlier scan of this game exists (a banner with Use previous scan and Scan again). Unknown compatibility is not a mismatch. A scan starts only when you ask. Counts stay hidden until the scan is verified.'],['Decided','A scan needs the speech recognizer and word aligner. Without them it does not run, says why and offers the download. Decisions, Close calls and Apply need the context model; without it a scan still runs, and those stay blocked with a download offer.'],['Decided','A scan that needs vgmstream asks first. Download fetches it and the scan continues. Not now scans without it, and the Wwise audio files are listed as not covered.'],['Decided','Summary Apply opens a confirmation dialog. Nothing is prepared and no job starts until you confirm. The dialog lists what will change (sample counts, and whether a separate mod file is added or a game file is replaced with the original saved first) and what is left out. Cancel changes nothing. Apply confirms exactly that scope, then prepares it, then installs.'],['Decided','A separate mod file is preferred. A game file is replaced only when that is the only way, and the original is saved first.'],['Decided','If some lines cannot be edited, for example a word with no timing, the confirmation lists them. Apply stays disabled until you tick that they are left out and stay uncensored. Such a game is labelled Partly censored everywhere its status shows, never fully censored. Whether lines are left out is derived from the applied choices, so the dashboard, the status, the games list and the Not covered list always agree.'],['Decided','An experimental installation (a game whose loading method is unverified) is labelled experimental. Its confirmation shows the proposed change and how to undo it, states that game acceptance and playback are unverified, and needs its own separate tick before the button enables. That approval covers one test only.'],['Decided','Failure before installing: if preparation fails for any line in the chosen scope, the whole job fails. Nothing is dropped automatically or offered to be dropped during the job. The outcome says Nothing was changed, and the previous applied state stands. Retry offers the same submitted choices.'],['Decided','Failure or stop while installing: some game files may already be changed, so what is applied is unknown, and the previous applied state is not shown as current. Nothing is put back automatically (maintainer, 2026-12-30). Remove censoring puts the saved originals back, after confirmation.'],['Decided','Unsubmitted choices are discarded when you leave this game. If the choices can’t be saved, nothing starts and your edits stay.'],['Decided','A failed or stopped Apply offers Retry or Restart with the originally submitted choices, never current settings or newer edits; unsent edits need a confirmed discard first. Retry and Restart open the same confirmation as Apply, which shows the submitted choices. A new Apply or a confirmed Remove censoring supersedes the offer; a rescan alone does not.'],['Decided','An earlier Apply Retry or Restart offer sits in the status area at the top of the game page, above the steps, and stays there when a later scan replaces the outcome.'],['Decided','Voices are the switch Censor voices, with a Style choice. In the UI the review of uncertain lines is called Close calls.'],['Decided','Filtering examples are suggested scanned lines from the selected game, with words masked and a spoiler warning. They stay hidden until you press Show examples, and they are hidden again each time the step opens. Original and censored previews are simulated; no bundled or pre-recorded clips are used. Settings has no selected game and no example.'],['Exploring','Placing the voice style in the Filtering step; how the example playback works; how the previous-scan banner is worded.'],['Exploring','Step layout and wording.'],['Exploring','Exact layout and state wording.']],
+review:[['Decided','Called Close calls in the UI. Optional. The spoiler warning is shown, and matched words are masked on every open. Reveal all becomes Mask all; there are no per-match or per-line reveal controls. Each close-call line has simulated playback of the original and of the censored audio (maintainer, 2026-12-30). It is a preview only and never changes the game. A line with an unresolved word (no timing) offers the original only, and says why.'],['Decided','Choices are Censor or Leave unfiltered, and only for context-model decisions. The analysis result starts selected; once you change it, an undo button returns it to the analysis result. Without the context model the step is blocked and offers the download.'],['Decided','Moving the confidence slider only changes which lines are listed. Your choices stay, and nothing says choices were dropped.'],['Decided','Nothing changes in the game until you press Apply. See all found lines opens the full list on purpose (maintainer, 2026-12-30); it is not shown by default.'],['Exploring','Exact presentation, narrow-window layout.']],
+lines:[['Decided','All found lines is a separate full list, reached on purpose from Close calls (maintainer, 2026-12-30). It is never shown by default, is not a numbered step and is not in the sidebar. Back returns to Close calls.'],['Decided','It has search by the line’s own words, with masked words left out so search can’t reveal them. It has filters for all, censored, left unfiltered and low confidence, matched words masked with the spoiler warning, transcripts labelled as inferred from audio (not game subtitles), playback as in Close calls, and a Not covered summary with sample counts. Its Not covered list is the same one the Summary, the applied dashboard and the Apply confirmation show. Speaker, chapter and place are never shown.'],['Decided','Censor, Leave unfiltered and back to analysis appear only for context-model decisions and share choices with Close calls. Word-list rule lines show as censored with no per-line choice. There are no bulk actions, manual time ranges or transcript editing.'],['Decided','Not covered counts never say the game is clean or fully censored. Lines in another language, and lines whose language is not verified, are warnings only and never block Apply.'],['Exploring','The real list must stay responsive with thousands of lines; this prototype shows a few samples.']],
+settings:[['Decided','Four tabs: Filtering defaults, Processing, Tools & downloads, Diagnostics. The close-calls threshold is in Processing. In narrow windows the tab row becomes a category selector. The category is remembered while the app is open and resets to Filtering defaults after reopening. Switching category adds nothing to Back history.'],['Decided','Defaults for new games, CPU processing, the required models (each asks before downloading and allows Later), the optional vgmstream consent and rights notes, and the diagnostics report. Changes save as made; a failed save reverts the control with an error and Retry. Settings has no game and no example playback.'],['Exploring','Where the remaining controls sit within the four tabs, and detailed layouts.']],
+help:[['Decided','Help is a sidebar destination. It shows the version, links to the source code, the three required models with size and licence, the optional vgmstream tool, and the filtering-levels table. The table lists example words from the word catalog with their tiers and presets; the words stay masked until you reveal them. Revisit always starts from the beginning. With no game selected, the game walkthrough starts the next time you open a game.'],['Exploring','Help content and layout. Contextual help inside screens is also wanted; its placement and copy are open.']],
+job:[['Decided','Blocking progress screen: you wait for it to finish, with Stop (confirmed first). One blocking job at a time. The sidebar stays visible but can’t be used, and says why. Discovery may keep running behind it. The outcome appears on the game or Settings screen afterwards.'],['Decided','An Apply job runs in two phases. Preparing changes no game files. Installing may change them, and if it fails or stops, what is applied is unknown.'],['Decided','A Stop request is not a result. The task stays in progress, and nothing else can start, until a safe stopping point is reached. Closing offers Stop and close, Finish and close, or Stay.'],['Exploring','Layout and wording.']]};
+const XP=t=>`<span class="xp">Exploratory${t?': '+t:''}</span>`;
+let S,timers=[],modalH=[];
+function mk(o){return Object.assign({sel:null,rev:{},subm:null,applied:null,appliedKnown:true,external:false,recovery:false,leftover:false,needsKey:false,keyOk:false,dropped:null,scanned:false,unc:false,rc:null,rcDone:false,usedLocal:false,offer:null,droppedIds:[],subErr:false,prefs:null,install:'mod',loader:'verified'},o)}
+function mkGames(){return {
+ a:mk({id:'a',title:'Game A',store:'Steam',lib:'Library 1',facts:{recognised:['Unreal pak v4, encrypted index','Wwise audio banks'],missing:[],voices:{available:true,reason:''}},vts:VT,mapKind:'local',mapName:'Local scan',mapVer:'3 days ago',mapState:'verified',unc:true,usedLocal:true,vgmNeed:true}),
+ b1:mk({id:'b1',title:'Game B',store:'Steam',lib:'Library 1',facts:{recognised:['Unreal pak v4, encrypted index'],missing:[{fact:'Key required',reason:'No key is set'}],voices:{available:false,reason:'Key required, none set'}},vts:[],mapKind:'local',mapName:'Local scan',mapVer:'2 days ago',mapState:'verified',unc:true,usedLocal:true,needsKey:true}),
+ h:mk({id:'h',title:'Game H',store:'Epic',lib:'Epic',facts:{recognised:['p3a archives'],missing:[],voices:{available:true,reason:''}},vts:['Silence','Beep'],mapKind:'local',mapName:'Local scan',mapVer:'5 days ago',mapState:'unknown',usedLocal:true}),
+ d:mk({id:'d',title:'Game D',store:'Steam',lib:'Library 1',facts:{recognised:['Game content format'],missing:[],voices:{available:true,reason:''}},vts:VT,mapKind:'local',mapName:'Local scan',mapVer:'1 week ago',mapState:'verified',usedLocal:true,recovery:true,applied:{level:'Moderate',voiceOn:true,voiceT:'Silence'},subm:{level:'Moderate',voiceOn:true,voiceT:'Silence',rev:{}}}),
+ e:mk({id:'e',title:'Game E',store:'Steam',lib:'Library 1',facts:{recognised:[],missing:[{fact:'Engine not recognised',reason:'No detection facts available'}],voices:{available:false,reason:'Engine not recognised'}},vts:[],mapKind:'none',mapState:'none'}),
+ f:mk({id:'f',title:'Game F',store:'GOG',lib:'Library 1',facts:{recognised:['Unity files'],missing:[{fact:'No censoring writer for this engine',reason:'No censoring writer for this engine'}],voices:{available:false,reason:'No censoring writer for this engine'}},vts:[],mapKind:'none',mapState:'none'}),
+  c:mk({id:'c',title:'Game C',store:'Steam',lib:'Library 1',facts:{recognised:['Unreal pak v4'],missing:[{fact:'Codec unknown',reason:"Can't censor audio until the codec is identified"}],voices:{available:false,reason:'Codec unknown, can’t censor audio'}},vts:[],mapState:'verified'}),
+  g:mk({id:'g',title:'Game G',store:'Steam',lib:'Library 1',facts:{recognised:['Unity files'],missing:[{fact:'No censoring writer for this engine',reason:'No censoring writer for this engine'}],voices:{available:false,reason:'No censoring writer for this engine'}},vts:[],mapState:'verified'}),k:mk({id:'k',title:'Game K',store:'Chosen folder',lib:'Chosen folder',facts:{recognised:['Unreal pak v4'],missing:[],voices:{available:true,reason:''}},vts:VT,mapKind:'none',mapState:'none',install:'replace',loader:'unverified'})}}
+ const ORDER=['a','b1','h','d','e','f','c'];
+function fresh(keep){S={page:'home',gid:null,hist:[],games:mkGames(),known:[],disc:{status:'idle',n:0,warn:null},settings:{level:'Moderate',voiceOn:true,voiceT:'Silence',thresh:50},tools:{censor:false,align:false,ctx:false,vgm:false},
+job:null,out:{},scen:Object.assign({nextDisc:'games',nextTask:'success',saveFail:false,cleanupFail:false,rcResult:'action',subFail:false,rescanBlocks:false},keep||{}),fr:{done:false,skipped:false,step:0,shown:false,err:''},wk:{pending:true,offered:false,active:false,step:0,shown:false},q:'',reveal:{},expanded:{},playing:'',filter:'all',closeAfter:false,leftoverPending:false,setErr:null,busyMsg:'',cleanupAsked:false,note:'',menu:false,setTab:'Filtering defaults',helpNote:'',revealAll:false,gstep:{},tip:{}};
+timers.forEach(clearTimeout);timers=[];}
+const G=id=>S.games[id];
+const thv=x=>x&&x.thresh!=null?x.thresh:50;
+const isCC=(m,s)=>m.src!=='rule'&&m.min<=LEVELS.indexOf(s.level)&&m.conf<thv(s);
+function defaults(g){const s=S.settings;let vt=s.voiceT;const vOn=g.vts.length?s.voiceOn:false;if(g.vts.length&&!g.vts.includes(vt)){g.defVoiceName=vt;vt=null}return{level:s.level,voiceOn:vOn,voiceT:vt,thresh:thv(s)}}
+function gsel(g){if(!g.sel){g.sel=g.subm?{level:g.subm.level,voiceOn:g.subm.voiceOn,voiceT:g.subm.voiceT,thresh:thv(g.subm)}:(g.prefs?Object.assign({},g.prefs):defaults(g));g.rev=g.subm?Object.assign({},g.subm.rev):{};(g.droppedIds||[]).forEach(id=>delete g.rev[id])}return g.sel}
+function editsDiffer(g){if(!g.sel)return false;const ref=g.subm?Object.assign({},g.subm.rev):{};(g.droppedIds||[]).forEach(id=>delete ref[id]);const base=g.subm||(g.prefs?g.prefs:defaults(g));const ks=o=>Object.keys(o).sort().map(k=>k+'='+o[k]).join(',');return !eq(g.sel,base)||ks(ref)!==ks(g.rev)}
+function discard(g){g.sel=null;g.rev={};g.dash=true}
+const WF=['game','choices','review','lines'];
+function leaveWorkflow(toPage,toGid){if(S.gid&&WF.includes(S.page)&&!(WF.includes(toPage)&&toGid===S.gid)&&!(S.keepNext&&toPage==='help')){discard(G(S.gid));delete S.gstep[S.gid]}
+ if(S.page==='help'&&S.held&&!(WF.includes(toPage)&&toGid===S.held)){discard(G(S.held));delete S.gstep[S.held];S.held=null}}
+function nav(page,gid,noPush){if(S.job){S.busyMsg='Finish or stop the current task first. Other screens are unavailable until then.';render();return}S.cnote='';S.exShown=false;leaveWorkflow(page,gid);if(!noPush)S.hist.push({page:S.page,gid:S.gid});S.page=page;S.gid=gid===undefined?null:gid;S.menu=false;if(page==='help'){S.helpReveal=false;S.helpLevel=null}if(page==='review'){S.ccShown=false;S.reveal={};S.revealAll=false;S.expanded={};S.playing='';S.filter='all'}if(page==='lines'){S.lq='';S.lfilter='all';S.revealAll=false;S.playing=''}if(page==='game')maybeOfferWalkthrough(gid);render();$('#main').focus({preventScroll:true});if(page==='game')offerWalkthroughDialog(gid)}
+function back(){if(S.job||!S.hist.length)return;const h=S.hist.pop();leaveWorkflow(h.page,h.gid);S.page=h.page;S.gid=h.gid;if(S.page==='review'){S.ccShown=false;S.reveal={};S.revealAll=false;S.expanded={}}render()}
+function maybeOfferWalkthrough(gid){const w=S.wk;if(w.pending&&!w.offered&&!w.active){w.offered=true;w.offerGid=gid}}
+function offerWalkthroughDialog(gid){const w=S.wk;if(w.pending&&w.offered&&!w.active&&!w.shown&&w.offerGid===gid){w.shown=true;modal('Walk through this game?',`<p>Want a short walkthrough using this real game? It covers the scan, your choices and Apply. You can skip it, and revisit it later from Help.</p>${XP('invitation wording')}`,[{l:'Start walkthrough',f:()=>{S.wk.active=true;S.wk.step=0;S.wk.fs=-1;S.gstep[gid]=1;render()}},{l:'Skip',cls:'sec',f:()=>{S.wk.active=false;S.wk.pending=false;render()}}],false)}}
+function toast(t,ms){const e=$('#toast'),d=ms||10000;e.style.transition='opacity .4s';e.style.opacity='1';e.textContent=t;clearTimeout(toast.t);clearTimeout(toast.f);toast.f=setTimeout(()=>{e.style.opacity='0'},d-400);toast.t=setTimeout(()=>{e.textContent='';e.style.opacity=''},d)}
+function later(f,ms){const t=setTimeout(f,ms);timers.push(t);return t}
+/* ---------- modal ---------- */
+function modal(title,body,buttons,cancelable){modalH=buttons.map(b=>b.f);const root=$('#modalRoot');root.innerHTML=`<div class="overlay"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">${title}</h2><div>${body}</div><div style="margin-top:12px">${buttons.map((b,i)=>`<button type="button" class="btn ${b.cls||''}" data-m="${i}"${b.dis?' disabled':''}>${b.l}</button>`).join('')}</div></div></div>`;root.dataset.cancel=cancelable===false?'':'1';const f=root.querySelector('button');if(f)f.focus()}
+function closeModal(){$('#modalRoot').innerHTML='';modalH=[]}
+$('#modalRoot').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b&&!b.disabled){const f=modalH[+b.dataset.m];closeModal();if(f)f()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modalRoot').dataset.cancel&&$('#modalRoot').firstChild)closeModal()});
+/* ---------- discovery ---------- */
+function startDisc(){clearTimeout(S.dt);const d=S.disc;d.status='running';d.n=S.known.length;d.warn=null;S.libDown=false;render();const res=S.scen.nextDisc;
+const todo=res==='games'||res==='incomplete'?ORDER.filter(id=>!S.known.includes(id)&&!(res==='incomplete'&&id==='h')):[];
+const step=()=>{if(todo.length){const id=todo.shift();if(!S.known.includes(id))S.known.push(id);d.n=S.known.length;tick();S.dt=later(step,900)}else{finishDisc(res)}};S.dt=later(step,1100)}
+function finishDisc(res){const d=S.disc;if(res==='fail'){d.status='failed'}else if(res==='incomplete'){d.status='done';d.warn='lib';S.libDown=true}else if(res==='none'&&!S.known.length){d.status='none'}else{d.status='done'}
+ if(S.leftoverPending){S.known=S.known.concat(['g'].filter(x=>!S.known.includes(x)));G('g').leftover=true}render()}
+function tick(){if(S.page==='home'||S.page==='games')render()}
+/* ---------- status ---------- */
+function eq(a,b){return a&&b&&a.level===b.level&&a.voiceOn===b.voiceOn&&a.voiceT===b.voiceT&&thv(a)===thv(b)}
+function fmt(s){return s?`${s.level} · voice ${s.voiceOn?s.voiceT:'off'} · close calls below ${thv(s)}%`:'none'}
+function diffs(a,b){const o=[];if(a.level!==b.level)o.push(`Level: ${b.level} → ${a.level}`);if(a.voiceOn!==b.voiceOn||a.voiceT!==b.voiceT)o.push(`Voice: ${b.voiceOn?b.voiceT:'off'} → ${a.voiceOn?a.voiceT:'off'}`);if(thv(a)!==thv(b))o.push(`Close-call confidence: ${thv(b)}% → ${thv(a)}%`);return o}
+function censored(g){return !!g.applied}
+function status(g){const s=gsel(g);
+if(g.leftover)return{t:'Game uninstalled',d:'Muteinous files from this game remain on your computer.',a:{l:'Clean up leftover files',act:'cleanup1'}};
+if(g.recovery)return{t:'Needs attention',bad:1,d:'A change to this game was interrupted before it finished. You can’t apply or remove censoring for this game until the recovery check below finds a safe way forward.'};
+ if(!(g.facts.recognised.length||g.facts.missing.length))return{t:'Engine not recognised',d:'Voices can’t be censored for this game. Create a privacy-safe local report, review it, and submit it by hand; nothing uploads automatically.'};
+ if(!g.facts.voices.available)return{t:'Voices can’t be censored for this game',d:g.facts.voices.reason||g.facts.missing.map(x=>x.reason).join('; ')};
+if(g.mapState==='unknown')return{t:'Previous scan couldn’t be verified',warn:1,d:'Muteinous couldn’t confirm that the earlier scan matches the version of the game installed now. It isn’t known to be wrong, but it won’t be used until it is verified or you scan the game again.',a:{l:'Retry verification',act:'verify'},a2:{l:'Scan this game',act:'scan'}};
+if(g.mapState==='mismatch')return{t:'Previous scan does not match',bad:1,d:'The earlier scan is known not to match this installation and can’t be used.',a:{l:'Scan this game',act:'scan'}};
+ if(g.mapState==='none')return{t:'No scan yet',d:'There is no earlier scan of this game. A scan starts only when you ask.',a:{l:'Scan this game',act:'scan'}};
+if(g.external)return{t:'Changed outside Muteinous',warn:1,d:'The game’s files changed outside Muteinous, so censoring may need reapplying.',a:{l:'Apply',act:'apply'}};
+const cmp=g.appliedKnown?g.applied:g.subm;
+if(g.applied&&!g.appliedKnown)return{t:'Applied state unknown',warn:1,d:'Muteinous can’t establish what is currently applied.',a:{l:'Apply',act:'apply'}};
+if(!g.applied)return{t:'Ready to apply',d:'Nothing is applied yet. Follow the steps, then Apply.',a:{l:'Apply',act:'apply'}};
+if(!eq(s,g.applied))return{t:'Choices not applied yet',d:'Your selected choices differ from what is applied.',a:{l:'Apply',act:'apply'}};
+return g.applied.exp?{t:'Experimental installation',warn:1,d:'Game acceptance and playback are unverified. Muteinous can’t confirm that the game loads this change. Remove censoring puts the saved original back.'+(partialApplied(g)?' Some lines are left out and stay uncensored.':'')}:partialApplied(g)?{t:'Partly censored',warn:1,d:'Some lines were left out and stay uncensored. The game is not fully censored.'}:{t:'Censoring applied',ok:1,d:'This installation is censored with your applied choices.'}}
+/* ---------- render ---------- */
+const esc=t=>t;
+function outcomeHtml(key){const o=S.out[key];if(!o)return'';const cls=o.kind==='success'?'ok':o.kind==='failed'?'bad':'warn';
+ const ofr=o.apply&&G(o.apply).offer?offerParts(G(o.apply)):null;
+ const next=o.apply&&G(o.apply).recovery?['Use Check recovery below to find a safe way forward. Changes remain blocked until recovery is resolved.']:o.steps;
+ const steps=next?(next.length>1?`<ul>${next.map(x=>`<li>${x}</li>`).join('')}</ul>`:`<p>${next[0]}</p>`):'';
+ const rst=o.restore?`<button type="button" class="btn sec" data-act="restoreAsk" data-arg="${o.restore}">Remove censoring</button>`:'';const acts=`${rst}${ofr&&ofr.btn?ofr.btn:''}${o.retry?`<button type="button" class="btn sec" data-act="${o.retry}" data-arg="${o.retryArg||''}">Retry</button>`:''}`;const xb=(o.kind!=='success'||o.keep)?`<button type="button" class="msgx" aria-label="Dismiss" title="Dismiss" data-act="dismissOut" data-arg="${key}">×</button>`:'';
+ return `<div class="msg ${cls}" role="${o.kind==='success'?'status':'alert'}">${xb}<strong>${o.title}</strong><p>${o.text}</p>${steps}${ofr?`<p>${ofr.text}</p>`:''}${acts?`<div class="msg-actions">${acts}</div>`:''}${o.details?`<details><summary>Details</summary><p class="small">${o.details}</p></details>`:''}${XP('wording, timing')}</div>`}
+function recState(g){return g.applied?(g.appliedKnown?`Censoring is still in place (${fmt(g.applied)}).`:'Censoring may still be in place, but what is applied can’t be established.'):'No censoring is applied to this game.'}
+function setOut(key,o){if(o.kind==='success'&&!o.keep){delete S.out[key];toast(o.title+' '+o.text,10000);return}S.out[key]=o}
+function offerParts(g){const o=g.offer;if(g.recovery)return{text:'Your submitted choices are remembered. Retry or Restart is unavailable until recovery is resolved.',btn:''};if(o.blocked)return{text:'This can’t be retried: the scan used by the original submission is no longer available. Different choices need a new Apply.',btn:''};return{text:`Your submitted choices (${fmt(o.sub)}) are remembered.`,btn:`<button type="button" class="btn sec" data-act="retryApply" data-arg="${g.id}">${o.type==='restart'?'Restart':'Retry'} with my submitted choices</button>`}}
+function offerCard(g){const o=g.offer;if(!o)return'';const cur=S.out['game:'+g.id];if(cur&&cur.apply===g.id)return'';const f=offerParts(g);return `<div class="msg warn" role="status"><button type="button" class="msgx" aria-label="Dismiss" title="Dismiss" data-act="dismissOffer" data-arg="${g.id}">×</button><strong>${o.type==='restart'?'An earlier Apply was stopped.':'An earlier Apply didn’t finish.'}</strong><p>${f.text}</p><div class="msg-actions">${f.btn}</div>${XP('placement is open; status area used here')}</div>`}
+const ICON={home:'<path d="M4 11l8-6.5 8 6.5V20h-5.5v-5h-5v5H4z"/>',games:'<rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.5 13.5h.01"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01"/>'};
+const icon=p=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[p]}</svg>`;
+function render(){
+ hideTip();if(!S)return;const job=S.job;
+ $('#nav').innerHTML=['Home','Games','Settings','Help'].map(x=>{const p=x.toLowerCase();const cur=(S.page===p)||(x==='Games'&&WF.includes(S.page));return `<button type="button" data-go="${p}" class="${job?'blocked':''}" ${job?'aria-disabled="true"':''} ${cur?'aria-current="page"':''}>${icon(p)}<span>${x}</span></button>`}).join('');
+ $('#nav').classList.toggle('open',S.menu);$('#menuBtn').setAttribute('aria-expanded',S.menu);$('#menuBtn').disabled=false;
+ $('#back').hidden=!!job||!S.hist.length;
+ crumbs();
+ const scr=[...document.querySelectorAll('#main .scroll')].map(e=>e.scrollTop);
+ $('#main').innerHTML=job?jobView():({home,games,game,review,lines:linesPage,settings,help}[S.page]||home)();
+ document.querySelectorAll('#main .scroll').forEach((e,i)=>{if(scr[i])e.scrollTop=scr[i]});
+ const key=job?'job':S.page;const n=NOTES[key]||[];$('#notes').innerHTML=n.length?`<strong>Spec notes for this screen</strong> (see the written design and decision log)<ul>${n.map(x=>`<li><strong>${x[0]}:</strong> ${x[1]}</li>`).join('')}</ul>`:'';
+ bindFields();tourSync();frDialog();
+}
+const TOUR=[
+{t:'Start with a scan',d:'This is where a game starts. Muteinous found an earlier scan of this game; you can reuse it or scan again. A scan only begins when you ask.',n:'This is where a game starts. A scan finds the words in the game’s text and audio. It only begins when you ask: press Scan this game to start one.',svg:'<path d="M6 3h8l4 4v5"/><path d="M14 3v4h4"/><circle cx="10" cy="16" r="4"/><path d="M13 19l4 3"/>'},
+{t:'Choose how much to filter',d:'Pick a level, then choose whether voices are censored and in what style. The ? beside each choice explains it.',n:'After the scan, you pick a level and choose whether voices are censored and in what style.',svg:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'},
+{t:'Decide the close calls',d:'Some matches are uncertain. You can review them yourself, or skip this and let Muteinous decide.',n:'Next, you can review uncertain matches yourself, or let Muteinous decide.',svg:'<circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/>'},
+{t:'Check, then Apply',d:'The summary shows what would change. Apply opens a confirmation that lists the changes and anything left out. Nothing starts until you confirm, and then the task runs while you wait; you can Stop it.',n:'Last, the summary shows what would change. Apply opens a confirmation first; nothing starts until you confirm, and then the task runs while you wait, and you can Stop it.',svg:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'}];
+function tourEnd(){S.wk.active=false;S.wk.pending=false;const g=G(S.gid);if(g&&S.page==='game'){S.gstep[g.id]=1;S.ccShown=false;S.revealAll=false;S.expanded={};S.filter='all';S.playing=''}}
+function tourGo(){const g=G(S.gid);if(!g)return;const n=S.wk.step+1;S.gstep[g.id]=n;S.exShown=false;if(n===3){S.ccShown=false;S.revealAll=false;S.expanded={};S.filter='all';S.playing=''}}
+function tourSync(){let t=document.getElementById('tour');const w=S&&S.wk;
+ if(!w||!w.active||S.page!=='game'||S.job||document.getElementById('modalRoot').firstChild){if(t)t.remove();return}
+ const sel=[['.wizcard .src','.wizcard .wiznav .btn:last-child'],['.wizcard fieldset.opts','.wizcard .wiz li:nth-child(2)'],['.wizcard .warnrow','.wizcard .wiz li:nth-child(3)'],['.wizcard .wiznav .btn:last-child','.wizcard .wiz li:nth-child(4)']][w.step];const g0=G(S.gid),ready=!!g0&&g0.mapState==='verified',pick=(ready||!w.step)?sel:[sel[1],sel[0]];
+ const el=document.querySelector(pick[0])||document.querySelector(pick[1])||document.querySelector('.wizcard');if(!el){if(t)t.remove();return}
+ const info=Object.assign({},TOUR[w.step]);if(!ready)info.d=info.n;
+ if(!t){t=document.createElement('div');t.id='tour';document.body.appendChild(t)}
+ t.innerHTML=`<div class="tring"></div><div class="tbub" role="dialog" aria-label="Walkthrough step ${w.step+1} of 4"><span class="tarrow"></span><div class="tgfx" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${info.svg}</svg></div><div class="tbody"><p class="eyebrow">Step ${w.step+1} of 4</p><strong>${info.t}</strong><p>${info.d}</p><div class="tbtn">${w.step?'<button type="button" class="btn sec sm" data-act="wkBack">Back</button>':''}<button type="button" class="btn sm" data-act="wkNext">${w.step<3?'Next':'Done'}</button><button type="button" class="btn sec sm" data-act="wkSkip">Skip tour</button></div>${XP('tour wording and layout')}</div></div>`;
+ el.scrollIntoView({block:'center',behavior:'instant'});
+ const place=()=>{if(!t.isConnected)return;const r=el.getBoundingClientRect(),sx=window.scrollX,sy=window.scrollY,ring=t.querySelector('.tring'),bub=t.querySelector('.tbub');bub.classList.remove('up','down');
+ ring.style.cssText=`left:${r.left+sx-6}px;top:${r.top+sy-6}px;width:${r.width+12}px;height:${r.height+12}px`;
+ const bw=bub.offsetWidth,bh=bub.offsetHeight,vw=document.documentElement.clientWidth,vh=window.innerHeight;
+ const left=Math.max(12,Math.min(r.left,vw-bw-12));
+ const below=r.bottom+18+bh<=vh||r.top-18-bh<0;
+ const top=below?r.bottom+18:r.top-18-bh;
+ bub.style.left=(left+sx)+'px';bub.style.top=(top+sy)+'px';bub.classList.add(below?'up':'down');
+ bub.querySelector('.tarrow').style.left=Math.max(16,Math.min(r.left+r.width/2-left-7,bw-32))+'px'};place();requestAnimationFrame(place);
+ if(w.fs!==w.step){w.fs=w.step;const nb=t.querySelector('[data-act=wkNext]');if(nb)nb.focus({preventScroll:true})}}
+window.addEventListener('resize',()=>{if(S&&S.wk&&S.wk.active)tourSync()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('tour')&&S.wk.active){tourEnd();render()}});
+const FR=['censor','align','ctx'];
+function frAdvance(){const f=S.fr;f.step++;f.err='';f.shown=false;if(f.step>=FR.length)f.done=true}
+function frDialog(){const f=S.fr;if(f.done||f.skipped||f.shown||S.job||document.getElementById('modalRoot').firstChild)return;const k=FR[f.step];if(!k){f.done=true;return}f.shown=true;const x=TOOLS[k];
+  modal(x.name,`<p class="eyebrow">Setup · ${f.step+1} of ${FR.length}</p><p>${x.why}</p><p class="muted">Size: ${x.size}.</p><p class="small"><strong>Licence:</strong> ${x.license}.</p><p class="muted small">The three required models total about 6 GB. Later moves on; you can download it later from Settings or Help.</p>${f.err?`<div class="msg bad" role="alert">${f.err}</div>`:''}${XP('first-open setup')}`,
+  [{l:'Download',f:()=>{f.err='';downloadJob(k,'firstrun',null,null)}},{l:'Later',cls:'sec',f:()=>{frAdvance();render()}}],false)}
+function crumbs(){const link=(l,p,g)=>`<button type="button" class="crumb" data-go="${p}" ${g?`data-gid="${g}"`:''}>${l}</button>`;const sep='<span class="sep" aria-hidden="true">/</span>';const base='<span>Muteinous</span>'+sep;let c;
+ if(S.job)c='Task in progress';else if(S.page==='home')c='Home';else if(S.page==='games')c=link('Home','home')+sep+'Games';
+ else if(S.page==='game'){const g=G(S.gid);c=link('Games','games')+sep+gname(g)}else if(S.page==='choices'){const g=G(S.gid);c=link('Games','games')+sep+link(gname(g),'game',S.gid)+sep+'Your choices'}
+  else if(S.page==='review'){const g=G(S.gid);c=link('Games','games')+sep+link(gname(g),'game',S.gid)+sep+'Close calls'}
+  else if(S.page==='lines'){const g=G(S.gid);c=link('Games','games')+sep+link(gname(g),'game',S.gid)+sep+link('Close calls','review',S.gid)+sep+'All found lines'}
+ else if(S.page==='settings')c=link('Home','home')+sep+'Settings';else if(S.page==='help')c=link('Home','home')+sep+'Help';else c=link('Home','home')+sep+'First-run guidance';
+ $('#crumbs').innerHTML=base+c}
+function gname(g){return `${g.title} (${g.store})`}
+function lib(g){return ''}
+function folderCard(){return `<div class="card"><h2>Add a game folder</h2><p class="muted small">For a game that isn’t found automatically. Choosing a folder adds the game to your list; it does not start a scan.</p><button type="button" class="btn sec" data-act="chooseFolder">Choose a folder</button>${XP('chosen folder wording')}</div>`}
+function chooseFolder(){if(S.known.includes('k')){toast('That folder has already been added (simulated).');return}S.known.push('k');toast('Game K was added from the chosen folder (simulated). No scan has started.');render()}
+/* Home */
+function home(){const d=S.disc;let card;
+ if(d.status==='running')card=`<h2>Automatic game discovery</h2><p role="status">Looking for games in Steam, Epic and GOG… ${d.n} found so far.</p><div class="bar" aria-label="Progress unknown"></div><p class="muted small">Runs in the background. You can keep using Muteinous.</p>`;
+ else if(d.status==='none')card=`<h2>Automatic game discovery</h2><div class="row"><p role="status">The scan finished and found no games in Steam, Epic or GOG.</p><button type="button" class="btn" data-act="rescan">Rescan</button></div><p class="muted small">This is different from a scan that failed or one that is still running.</p>`;
+ else if(d.status==='failed')card=`<h2>Automatic game discovery</h2><div class="row"><div class="msg bad" role="alert"><strong>Discovery failed.</strong> Games found earlier were kept.</div><button type="button" class="btn" data-act="rescan">Rescan</button>`;
+ else if(d.status==='done')card=`<h2>Automatic game discovery</h2><div class="row"><p role="status">Scan complete. ${S.known.filter(x=>!G(x).leftover&&G(x).store!=='Chosen folder').length} games found.</p><button type="button" class="btn" data-act="rescan">Rescan</button></div>${d.warn?`<div class="msg warn" role="alert"><strong>One store library could not be checked.</strong> Games already known from it were kept and their availability is unknown. This stays until a scan completes.</div>`:''}`;
+ else card='<h2>Automatic game discovery</h2><p>Not started.</p>';
+ const fr='';
+ return `<h1 class="pt">Home</h1>${fr}<div class="card">${card}${XP('progress and wording')}</div>${folderCard()}`}
+/* Games */
+function games(){const q=S.q.toLowerCase();const items=S.known.map(G).filter(g=>!q||g.title.toLowerCase().includes(q));
+ return `<h1 class="pt">Games</h1><div class="row" style="align-items:flex-end"><label class="field" style="flex:1;min-width:220px">Search games<input type="search" id="q" value="${S.q}" placeholder="Search by title"></label><button type="button" class="btn sec" data-act="chooseFolder">Choose a folder</button></div>${S.disc.status==='running'?'<p class="muted small" role="status">Discovery is still running. More games may appear.</p>':''}${S.disc.warn?`<div class="msg warn">One store library could not be checked, so some games may be missing or unconfirmed.</div>`:''}${outcomeHtml('games')}<div id="list">${listHtml(items)}</div>`}
+function listHtml(items){if(!items.length)return `<div class="card"><p>${S.known.length?'No games match your search.':(S.disc.status==='running'?'No games found yet.':S.disc.status==='none'?'No games found. Discovery finished without finding any.':S.disc.status==='failed'?'Discovery failed, so no games are listed.':'No games yet.')}</p></div>`;
+ return items.map(g=>{const unk=S.libDown&&g.lib==='Epic';const av=g.leftover?'<span class="chip warn">Uninstalled · files remain</span>':unk?'<span class="chip warn">Availability unknown</span>':'<span class="chip">Installed</span>';
+   const su=`<span class="small muted">Recognised: ${g.facts.recognised.join(', ')||'None'}. ${g.facts.missing.length?'Missing: '+g.facts.missing.map(x=>x.fact===x.reason?x.fact:x.fact+' — '+x.reason).join('; '):''}</span>`;
+ const na=g.recovery?'<span class="chip bad">Needs attention</span>':g.mapState==='unknown'?'<span class="chip warn">Scan not verified</span>':g.mapState==='mismatch'?'<span class="chip bad">Scan doesn’t match</span>':'';const ce=g.applied?(g.appliedKnown?(g.applied.exp?'<span class="chip warn">Experimental</span>':partialApplied(g)?'<span class="chip warn">Partly censored</span>':'<span class="chip">Censored</span>'):'<span class="chip warn">Applied state unknown</span>'):'';
+ return `<div class="card row gcard" role="button" tabindex="0" data-open="${g.id}" aria-label="Open ${g.title}"><div class="gl"><div class="gtile" aria-hidden="true">${g.title.split(' ').pop()}</div><div><strong>${g.title}</strong> <span class="muted">· ${g.store}</span>${lib(g)}<div class="gmeta">${na}${su}${av}${ce}</div></div></div><span class="gchev" aria-hidden="true">›</span></div>`}).join('')}
+/* Game page */
+const STEPS=['Scan','Filtering','Close calls','Summary'];
+function defStep(g){if(g.mapState!=='verified')return 1;const s=gsel(g);return g.applied&&g.appliedKnown&&!g.external&&eq(s,g.applied)?4:1}
+function pStep(g){let c=S.gstep[g.id];if(c===undefined)c=defStep(g);if(g.mapState!=='verified')c=1;return Math.max(1,Math.min(4,c))}
+  function game(){const g=G(S.gid);gsel(g);const st=status(g);
+ const chip=st.bad?'bad':st.warn?'warn':st.ok?'ok':'';
+  const loud=!!(st.bad||st.warn||g.leftover||st.t==='Choices not applied yet'||st.t==='Voices can’t be censored for this game'||st.t==='Engine not recognised'||st.t==='No censoring writer');const stat=loud?`<div class="msg ${st.bad?'bad':st.warn?'warn':'info'} gbanner" role="${st.bad||st.warn?'alert':'status'}"><strong>${st.t}</strong><p>${st.d}</p>${(g.external||(g.applied&&!g.appliedKnown))&&!g.recovery?`<button type="button" class="btn sec" data-act="restoreAsk" data-arg="${g.id}">Remove censoring</button>`:''}</div>`:`<div class="gstat"><span class="chip ${chip}">${st.t}</span></div>`;
+   const lane=(name,x)=>`<p><strong>${name}:</strong> ${x.available?'Available':'Unavailable — '+x.reason}</p>`;
+   let h=`<h1 class="pt">${g.title} · ${g.store}</h1>${stat}<section class="card" aria-label="Detection facts"><h2>Detection facts</h2><p><strong>Recognised:</strong> ${g.facts.recognised.join(', ')||'None'}</p>${g.facts.missing.map(x=>`<p class="msg ${x.fact.includes('Codec')?'warn':'info'}">Missing: ${x.fact===x.reason?x.fact:x.fact+' — '+x.reason}</p>`).join('')}${lane('Voices',g.facts.voices)}${g.vgmNeed?`<p><strong>Audio tool:</strong> ${S.tools.vgm?'vgmstream is downloaded, so this game’s Wwise audio can be read.':'Some audio (Wwise audio banks) needs the optional vgmstream tool. Until it is downloaded, those files are listed as not covered.'}</p>`:''}<p class="small muted">This prototype performs no real detection.</p>${g.needsKey?'<p class="small">The key is checked against the installed files and never shown after saving.</p><button type="button" class="btn sec" data-act="key" data-arg="'+g.id+'">Enter key</button>':''}${!g.facts.voices.available&&g.id!=='b1'?'<p class="small">The local report contains no entry names, paths, game text or audio. Review it and submit by hand. Nothing uploads automatically; there is no telemetry.</p><button type="button" class="btn sec" data-act="report">Create report</button>':''}</section>${outcomeHtml('game:'+g.id)}`;
+ h+=offerCard(g);
+ if(g.recovery)h+=recoveryHtml(g);
+ if(g.dropped)h+=`<div class="msg warn" role="status"><button type="button" class="msgx" aria-label="Dismiss" title="Dismiss" data-act="dismissDrop" data-arg="${g.id}">×</button><strong>${g.dropped.count} review choice${g.dropped.count>1?'s':''} couldn’t be carried forward to the new scan.</strong> ${g.dropped.count>1?"They were":"It was"} dropped.<details><summary>Show details</summary>${g.dropped.lines.map(x=>`<p class="small">${x}</p>`).join('')}</details>${XP('notice wording')}</div>`;
+  const special=g.leftover||g.external||(g.applied&&!g.appliedKnown);
+ if(st.a&&st.a.act==='cleanup1')h+=`<button type="button" class="btn" data-act="cleanup1" data-arg="${g.id}">${st.a.l}</button>`;
+  if(g.leftover||!g.facts.voices.available)return h;
+ if(g.dash!==false&&g.applied&&g.appliedKnown&&!g.external)return h+dashHtml(g);
+ return h+processHtml(g)}
+function dashHtml(g){const a=g.applied;return `<div class="card"><h2>Applied choices</h2><table><tbody><tr><th scope="row">Filtering level</th><td>${a.level}</td></tr><tr><th scope="row">Voice</th><td>${a.voiceOn?a.voiceT:'Off'}</td></tr><tr><th scope="row">Install method</th><td>${a.install==='replace'?'A game file replaced; the original is saved first':'A separate mod file'}${a.exp?' · experimental, playback unverified':''}</td></tr><tr><th scope="row">Lines left out</th><td>${partialApplied(g)?leftText(appliedLeft(g).length)+'. The game is not fully censored.':'None'}</td></tr><tr><th scope="row">Not covered</th><td>${coverList(g,a,a.rev)}</td></tr><tr><th scope="row">Close-call confidence</th><td>${thv(a)}%</td></tr></tbody></table><div class="wiznav">${g.recovery?'':`<button type="button" class="btn sec" data-act="restoreAsk" data-arg="${g.id}">Remove censoring</button><button type="button" class="btn" data-act="dashEdit" data-arg="${g.id}">Change choices</button>`}</div>${XP('dashboard layout after Apply')}</div>`}
+function applyBtn(g){const s=gsel(g),ca=canApply(g);const match=!!(g.applied&&g.appliedKnown&&!g.external&&eq(s,g.applied));return match?'':`<button type="button" class="btn" data-act="apply" data-arg="${g.id}" ${ca.ok?'':'disabled'}>Apply</button>`}
+function processHtml(g){const c=pStep(g),ver=g.mapState==='verified';
+ const bar=`<ol class="wiz" aria-label="Steps">${STEPS.map((t,i)=>`<li class="${i+1===c?'cur':i+1<c?'done':''}" ${i+1===c?'aria-current="step"':''}><span class="dot" aria-hidden="true">${i+1<c?'✓':i+1}</span><span class="lbl">${t}</span></li>`).join('')}</ol>`;
+ const body=[mapInner,levelStep,uncStep,summaryInner][c-1](g);
+ let nv='';const RV=`<button type="button" class="btn sec" data-act="verify" data-arg="${g.id}">Retry verification</button>`;
+ if(c===1)nv=ver?`<button type="button" class="btn sec" data-act="scan" data-arg="${g.id}">Scan again</button><button type="button" class="btn" data-wiz="next">${g.scanned?'Use this scan':'Use previous scan'}</button>`:`${g.mapState==='unknown'?RV:''}<button type="button" class="btn" data-act="scan" data-arg="${g.id}">Scan this game</button>`;
+ else nv=`<button type="button" class="btn sec" data-wiz="back">Previous</button>${c<4?`<button type="button" class="btn" data-wiz="next">Next: ${STEPS[c]}</button>`:applyBtn(g)}`;
+ return `<div class="card wizcard"><p class="eyebrow">Step ${c} of 4</p>${bar}<h2 class="vh">${STEPS[c-1]}</h2>${body}<div class="wiznav">${nv}</div>${XP('steps, layout and wording')}</div>`}
+ function levelStep(g){const s=gsel(g);return `${levelInner(g)}<h3>Voices ${XP('styles placed in this step')}</h3><div class="treat">${voiceInner(g)}</div>${examplesInner(g)}`}
+function uncStep(g){return g.unc?reviewBody(g):'<p>No close calls were found. You can continue to the summary.</p>'}
+function summaryInner(g){const s=gsel(g),ca=canApply(g),idx=LEVELS.indexOf(s.level);
+ const ms=[];UNC.forEach(u=>u.m.forEach(m=>{if(isCC(m,s))ms.push(m)}));const mine=ms.filter(m=>g.rev[m.id]).length;
+ const sc=applyScope(g);
+ const match=!!(g.applied&&g.appliedKnown&&!g.external&&eq(s,g.applied));
+ const src=g.mapVer?`Scanned ${g.mapVer}`:'Scan date not recorded';
+ let h=`<table><tbody><tr><th scope="row">Scan</th><td>${src}</td></tr><tr><th scope="row">Filtering level</th><td>${s.level}</td></tr><tr><th scope="row">Voice</th><td>${g.vts.length?(s.voiceOn?(s.voiceT||'Choose a style'):'Off'):'Not available for this game'}</td></tr><tr><th scope="row">Install method</th><td>${g.install==='replace'?'A game file replaced; the original is saved first':'A separate mod file'}${isExp(g)?' · experimental, playback unverified':''}</td></tr><tr><th scope="row">Lines left out</th><td>${applyScope(g).left.length?applyScope(g).left.length+' line'+(applyScope(g).left.length>1?'s':'')+' left out, uncensored':'None'}</td></tr><tr><th scope="row">Not covered</th><td>${coverList(g,s,g.rev)}</td></tr><tr><th scope="row">Close-call confidence</th><td>${thv(s)}%</td></tr><tr><th scope="row">Close calls</th><td>${g.unc&&ms.length?(mine===0?`${ms.length} close call${ms.length>1?'s':''} left at the default selection`:mine===ms.length?`${mine} close call${mine>1?'s':''} decided by you`:`${mine} close call${mine>1?'s':''} decided by you, ${ms.length-mine} left at the default selection`):'None'}</td></tr><tr><th scope="row">Expected effect</th><td>${sc.edit.length?`${countText(sc)} would be censored at the ${s.level} level`:`No lines would be censored at the ${s.level} level`}${tipBtn('flag')}</td></tr></tbody></table>`;
+ if(g.applied&&g.appliedKnown&&!match)h+=`<div class="msg info"><strong>These choices differ from what is applied.</strong><details><summary>Known differences</summary><ul>${diffs(s,g.applied).map(x=>`<li>${x}</li>`).join('')}</ul></details></div>`;
+ if(match)h+='';
+ else{if(!ca.ok)h+=`<p class="muted small" role="status">${ca.why}</p>${ca.need?`<button type="button" class="btn sec sm" data-act="dl" data-arg="${ca.need}">Download ${TOOLS[ca.need].name} (${TOOLS[ca.need].size})</button>`:''}`;
+  if(g.subErr)h+='<div class="msg bad" role="alert"><strong>Couldn’t save your choices, so nothing started.</strong> Your edits are still here and nothing was submitted or changed. You can try Apply again.'+XP('error wording')+'</div>';}
+ return h}
+function srcRow(t,sub,chip,cc,tip){return `<div class="src"><span class="src-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span><span class="src-b"><span class="src-t">${t}</span><br><span class="muted small">${sub}</span></span><span class="src-r"><span class="chip ${cc}">${chip}</span>${tip?tipBtn(tip):''}</span></div>${tip?tipBox(tip):''}`}
+function tipBtn(tip,kind){const w=kind==='warn';return `<button type="button" class="tipbtn${w?' warn':''}" data-act="tip" data-arg="${tip}" aria-expanded="${tipOpen===tip}" aria-label="${w?'Important: spoiler warning':'What does this mean?'}" title="${w?'Important: spoiler warning':'What does this mean?'}">${w?'!':'?'}</button>`}
+function tipBox(){return ''}
+let tipOpen=null;
+function hideTip(){const o=document.getElementById('tipPop');if(o)o.remove();document.querySelectorAll('.tipbtn[aria-expanded=true]').forEach(b=>b.setAttribute('aria-expanded','false'));tipOpen=null}
+function showTip(btn,id){if(tipOpen===id){hideTip();return}hideTip();const pop=document.createElement('div');pop.id='tipPop';pop.className='tippop';pop.setAttribute('role','note');pop.innerHTML=tipText(id);document.body.appendChild(pop);const r=btn.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight;let x=Math.max(12,Math.min(r.left-12,innerWidth-pw-12));let y=r.bottom+8;if(y+ph>innerHeight-12&&r.top-8-ph>12)y=r.top-8-ph;pop.style.left=x+'px';pop.style.top=y+'px';btn.setAttribute('aria-expanded','true');tipOpen=id}
+document.addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('.gcard');if(c&&e.target===c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();c.click()}});
+document.addEventListener('click',e=>{if(!e.target.closest('.tipbtn,.tippop'))hideTip()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTip()});
+window.addEventListener('resize',hideTip);document.addEventListener('scroll',hideTip,true);
+function tipText(id){if(id==='flag')return 'Counts come from this scan only. They are not necessarily everything in the game.';if(id==='lvwarn')return 'Examples may contain strong language. They are masked until you choose to reveal them.';if(id==='tool:censor'||id==='tool:align'||id==='tool:ctx')return TOOLS[id.slice(5)].why+XP('help wording');if(id==='tool:vgm')return 'Optional. Some game audio, such as Wwise audio banks, needs the vgmstream decoder before Muteinous can censor it. Muteinous downloads vgmstream only after you approve, and only when a game needs it. Windows x64 only.'+XP('help wording');if(id==='scanunk')return 'Verifying checks whether the scan matches the installed game files, not whether censoring works in game. Until compatibility is confirmed, Muteinous won’t use it. A compatible scan proves neither complete detection nor filtering accuracy. This prototype performs no real validation.'+XP('help wording');if(id==='thr')return 'Matches Muteinous is less sure about than this percentage become close calls to review. Higher means more close calls.';if(id==='aes')return 'An AES key is usually a long string of letters and numbers (64 hexadecimal characters, sometimes starting with 0x). Muteinous doesn’t include the keys. Where to find this one is still to be written.';if(id==='spoil')return 'May contain spoilers and strong language. Matched words are masked each time you open this step.';if(id.startsWith('lvl:')){const l=id.slice(4);return `${LEVEL_DESC[l]} <a href="#" data-act="levelHelp" data-arg="${l}">Learn more in Help</a>${XP('level help wording and where to point users')}`}if(id.startsWith('fade:'))return 'This faded word isn’t a close call. Either your filtering level doesn’t make it one, or Muteinous is at least as sure about it as your close-call confidence setting.'+XP('help wording');if(id==='voice')return 'Censored audio is replaced with Silence, the only style available in this version. Beep and Reversed are not available yet.';const g=G(id.split(':')[1]);return 'Matches installed files refers only to scan/file compatibility, not an in-game playtest or proof that censoring works in game. It proves neither complete detection nor filtering accuracy. This prototype performs no real validation. The age shows when the scan was made. '+(g.scanned?'This scan can be used for the next steps, or you can scan again. A scan only starts when you ask.':'Muteinous remembers your earlier scan of this game. You can use it instead of scanning again, or scan again if the game has changed. A scan only starts when you ask.')}
+function mapInner(g){let b;
+ if(g.mapState==='verified'){b=srcRow(g.scanned?'Latest scan':'Previous scan found',`Scanned ${g.mapVer}`,'Matches installed files','ok','scan:'+g.id);b+=XP('banner wording')}
+ else if(g.mapState==='unknown')b=`${srcRow('Previous scan',`Scanned ${g.mapVer}`,'Not verified','warn','scanunk')}`;
+ else if(g.mapState==='mismatch')b=`<p><span class="chip bad">Does not match</span> The earlier scan is known not to match, so it can’t be used.</p>`;
+  else b=`<p class="muted">There is no earlier scan of this game. Scan the game to continue. A scan starts only when you ask.</p>`;
+ return b}
+function uncovered(g,s){return !!(g.vgmSkipped&&!S.tools.vgm&&s&&s.voiceOn)}
+function canApply(g){const s=gsel(g);if(!g.facts.voices.available)return{ok:0,why:g.facts.voices.reason||'Voices can’t be censored for this game.'};if(g.recovery)return{ok:0,why:'You can’t apply or remove censoring until recovery is resolved.'};if(g.mapState!=='verified')return{ok:0,why:'Apply needs matching installed-file information.'};
+  if(!S.tools.ctx)return{ok:0,need:'ctx',why:'Apply is blocked until the context model is downloaded. Muteinous decides each match with it.'};
+  if(g.facts.voices.available&&s.voiceOn&&!s.voiceT)return{ok:0,why:`${g.defVoiceName||'The default style'} isn’t available for this game. Choose another voice style in the Filtering step.`};
+  if(!s.voiceOn)return{ok:0,why:censored(g)?'With Censor voices off, Apply does not remove censoring. Use Remove censoring, which asks for confirmation.':'Turn on Censor voices to apply.',restore:censored(g)};
+  return{ok:1}}
+function levelCards(name,cur,extra){return `<fieldset class="opts" role="radiogroup"><legend>Built-in filtering level${extra||''}</legend>${LEVELS.map((l,i)=>`<label class="opt"><input type="radio" name="${name}" value="${l}" ${name==='dlvl'?'data-setr="level"':''} ${cur===l?'checked':''}><span class="opt-h"><span class="opt-t">${l}${tipBtn('lvl:'+l)}</span><span class="tick" aria-hidden="true"></span></span><span class="meter" aria-hidden="true">${[0,1,2].map(k=>`<i class="${k<=i?'on':''}"></i>`).join('')}</span><span class="opt-d">${LEVEL_DESC[l]}</span></label>`).join('')}${LEVELS.filter(l=>S.tip['lvl:'+l]).map(l=>tipBox('lvl:'+l)).join('')}</fieldset>`}
+function pills(name,label,opts,cur,avail,off,attr){return `<div class="pills${off?' off':''}" role="radiogroup" aria-label="${label}">${opts.map(t=>`<label class="pill"><input type="radio" name="${name}" value="${t}" ${attr||''} ${cur===t?'checked':''} ${off||!avail.includes(t)?'disabled':''}>${t}</label>`).join('')}</div>`}
+function levelInner(g){const s=gsel(g);
+ return `${S.note?`<p class="msg info" role="status">${S.note}</p>`:''}${levelCards('lvl',s.level,XP('level descriptions must match word lists'))}`}
+function voiceInner(g){const s=gsel(g),av=g.vts.length>0;
+   return `<div class="tpanel"><label class="swrow"><span><span class="t">Censor voices</span>${av?tipBtn('voice'):''}${av?'':`<span class="d">Unavailable — ${g.facts.voices.reason}</span>`}</span><input type="checkbox" class="sw" role="switch" id="vOn" ${s.voiceOn?'checked':''} ${av?'':'disabled'}></label>${av?`<div>${tipBox('voice')}<div class="exrow">${pills('vT','Voice style',VT,s.voiceT,g.vts.filter(t=>VT_OK.includes(t)),!s.voiceOn)}</div><p class="muted small" style="margin:6px 0 0">Beep and Reversed are not available yet.</p></div>`:''}${!s.voiceT&&s.voiceOn&&av?`<div class="msg warn" style="margin:0">${g.defVoiceName} (your default) isn’t available for this game. Choose an available voice style.</div>`:''}</div>`}
+const CTX_BLOCK='<div class="msg warn" role="alert"><strong>Decisions are blocked.</strong> Muteinous decides each match with the context model. Until it is downloaded there are no decisions, so Close calls, the all-lines list and Apply stay blocked. The scan itself still ran.<div class="msg-actions"><button type="button" class="btn sec" data-act="dl" data-arg="ctx">Download the context model (about 4.92 GB)</button></div></div>';
+function previewBtns(pf,id,lost){const o=pf+'o:'+id,c=pf+'c:'+id,p=S.playing;const btn=(k,l)=>`<button type="button" class="btn sec sm" data-play="${k}" aria-pressed="${p===k}">${p===k?'Stop':'Play'} ${l}</button>`;
+  return `<div class="previews" role="group" aria-label="Preview (simulated)">${btn(o,'original')}${lost?'<span class="muted small">Censored preview unavailable: one word here has no timing yet, so the edit can’t be placed.</span>':btn(c,'censored')}<span class="muted small">Simulated preview · never changes the game</span>${p===o||p===c?'<span class="muted small" role="status">Simulated: no audio plays.</span>':''}</div>`}
+function examplesInner(g){if(!g.unc)return '';if(!S.tools.ctx)return `<h3>Examples from this game</h3>${CTX_BLOCK}`;
+  const ex=UNC.filter(u=>!u.lost).slice(0,3);
+  return `<h3>Examples from this game ${XP('examples placement')}</h3><p class="muted small">Suggested lines from this scan, with words masked. Playback is simulated and never changes the game.</p><div class="warnrow" style="margin:4px 0 8px"><span class="warnwrap"><button type="button" class="btn sec" data-act="exToggle" aria-expanded="${!!S.exShown}">${S.exShown?'Hide examples':'Show examples'}</button><span class="small muted">May contain spoilers and strong language.</span>${tipBtn('spoil','warn')}</span></div>${S.exShown?ex.map(u=>`<div class="line"><div class="quote">${u.parts.map(p=>typeof p==='number'?'<span class="mask" aria-label="masked word">▇▇▇▇▇</span>':p).join('')}</div>${previewBtns('e',u.id,false)}</div>`).join(''):''}`}
+function reviewInner(g){return `<p><strong>${closeCalls(g).length} close calls</strong> can be reviewed. You can decide each one yourself, or skip this and let the analysis decide.</p><button type="button" class="btn sec" data-nav="review" data-arg="${g.id}">Review close calls</button>`}
+function applyInner(g){const s=gsel(g);const ca=canApply(g);const cmp=g.appliedKnown?g.applied:null;let st='';
+ if(cmp&&!eq(s,cmp))st=`<div class="msg info"><strong>Selected choices differ from what is applied.</strong><details><summary>Known differences</summary><ul>${diffs(s,cmp).map(x=>`<li>${x}</li>`).join('')}</ul></details></div>`;
+ const sub=`<p><strong>Selected:</strong> ${fmt(s)}</p><details><summary>Submitted and applied</summary><p class="small">Submitted: ${g.subm?fmt(g.subm):'nothing yet'}<br>Applied: ${g.applied?(g.appliedKnown?fmt(g.applied):'can’t be established'):'nothing'}</p></details>`;
+ const rs=ca.restore?`<button type="button" class="btn sec" data-act="restoreAsk" data-arg="${g.id}">Remove censoring</button>`:'';
+ return `${sub}${st}${!ca.ok?`<p class="muted small" role="status">${ca.why}</p>`:''}${g.subErr?'<div class="msg bad" role="alert"><strong>Couldn’t save your choices, so nothing started.</strong> Your edits are still here and nothing was submitted or changed. You can try Apply again.'+XP('error wording')+'</div>':''}<button type="button" class="btn" data-act="apply" data-arg="${g.id}" ${ca.ok?'':'disabled'}>Apply</button>${rs}<p class="muted small">Apply opens a confirmation first. Nothing is prepared or installed until you confirm.</p>`}
+/* recovery */
+function recoveryHtml(g){const rc=g.rc;let b;
+ if(!rc)b=`<p>Muteinous kept its records and backups from the interrupted change and is preventing further changes. Checking is optional and starts only when you ask.</p><button type="button" class="btn" data-act="recheck" data-arg="${g.id}">Check recovery</button>`;
+ else if(rc==='action')b=`<p>The check found one safe way to continue: Muteinous can finish the interrupted change. Your records and backups are kept.</p><button type="button" class="btn" data-act="recAction" data-arg="${g.id}">Finish interrupted change</button>`;
+ else if(rc==='verify')b=`<p>The interrupted change is finished. Muteinous now needs to check once more before it allows changes to this game again.</p><button type="button" class="btn" data-act="recheck" data-arg="${g.id}">Check again</button>`;
+ else b=`<p>No safe action could be established from the evidence. This installation stays protected. Discarding recovery data is not offered as a fix.</p><div class="msg info"><strong>Try validating the game’s files in Steam.</strong> Validation may repair store-managed files but doesn’t guarantee every Muteinous change is removed. Records and backups are kept, and a fresh check is needed afterwards.${XP('case-appropriate instructions')}</div><button type="button" class="btn" data-act="recheck" data-arg="${g.id}">Check again after validating</button><button type="button" class="btn sec" data-act="report">Prepare a diagnostic report (optional)</button>`;
+ return `<div class="card" style="border-color:var(--err-t)"><h2>Recovery</h2>${b}${XP('layout, wording')}</div>`}
+/* review */
+function closeCalls(g){const s=gsel(g);return UNC.filter(u=>u.m.some(m=>isCC(m,s)))}
+function reviewBody(g){const s=gsel(g);
+  if(!S.tools.ctx)return CTX_BLOCK;
+  const shown=closeCalls(g).filter(u=>S.filter==='all'||u.m.some(m=>isCC(m,s)&&!g.rev[m.id]));
+  const word=(m,vis)=>!isCC(m,s)?(S.revealAll?`<strong class="quiet">${m.w}</strong>`:`<span class="mask quiet" aria-label="masked word, not a close call">▇▇▇▇▇</span>`)+tipBtn('fade:'+m.id):(S.revealAll?`<strong>${m.w}</strong>`:`<span class="mask" aria-label="masked word">▇▇▇▇▇</span>`)+`<span class="mnum" aria-hidden="true">${vis.indexOf(m)+1}</span>`;
+  const body=shown.map(u=>{const vis=u.m.filter(m=>isCC(m,s));return `<div class="line"><div class="quote">${u.parts.map(p=>typeof p==='number'?word(u.m[p],vis):p).join('')}</div>
+  ${u.m.filter(m=>!isCC(m,s)).map(m=>tipBox('fade:'+m.id)).join('')}
+  ${vis.map(m=>{const c=g.rev[m.id];const mine=!!c;const eff=mine?c:(m.an==='censor'?'censor':'keep');const anl=m.an==='censor'?'Censor':'Leave unfiltered';return `<div class="mrow"><span class="mlab muted">Match <span class="mnum">${vis.indexOf(m)+1}</span></span><span class="mctl"><span class="seg" role="group" aria-label="Choice for match ${vis.indexOf(m)+1}"><button type="button" data-rv="${m.id}:censor" aria-pressed="${eff==='censor'}">Censor</button><button type="button" data-rv="${m.id}:keep" aria-pressed="${eff==='keep'}">Leave unfiltered</button></span>${mine?`<button type="button" class="undo" data-rv="${m.id}:analysis" aria-label="Undo: go back to the analysis result (${anl})" title="Back to the analysis result: ${anl}"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</span></div>`}).join('')}
+  ${previewBtns('l',u.id,!!u.lost)}
+  </div>`}).join('');
+  return `<p class="muted small">Review is optional. Nothing changes in the game until you press Apply. Moving the confidence setting only changes which lines are listed; your choices stay.</p>
+  <div class="cslide"><div class="cs-h"><strong>Close-call confidence</strong>${tipBtn('thr')}${XP('slider placement and wording')}</div><div class="slider"><input type="range" min="0" max="100" step="5" value="${thv(s)}" data-gslide="${g.id}" aria-label="Close-call confidence" aria-valuetext="${thv(s)} percent"><output class="sval">${thv(s)}%</output></div></div>
+  <div class="warnrow"><span class="warnwrap"><button type="button" class="btn sec" data-act="ccToggle" aria-expanded="${!!S.ccShown}">${S.ccShown?'Hide close calls':'Show close calls'}</button>${tipBtn('spoil','warn')}</span>${XP('hidden until you choose to show them')}<button type="button" class="btn sec" data-nav="lines" data-arg="${g.id}">See all found lines</button></div>
+  ${S.ccShown?`<div class="row" style="margin-top:12px"><div class="seg" role="group" aria-label="Filter"><button type="button" data-filter="all" aria-pressed="${S.filter==='all'}">All matches</button><button type="button" data-filter="open" aria-pressed="${S.filter==='open'}">Without a choice</button></div><button type="button" class="btn sec" data-act="revealAll">${S.revealAll?'Mask all':'Reveal all'}</button></div>
+  <div class="scroll" style="margin-top:10px">${body||'<div class="line muted">No matches to show.</div>'}</div>`:''}`}
+function review(){const g=G(S.gid);return `<h1 class="pt">Close calls · ${g.title}</h1>${reviewBody(g)}<button type="button" class="btn" data-nav="game" data-arg="${g.id}">Back to ${g.title}</button>`}
+const LFILTERS=[['all','All'],['censored','Censored'],['left','Left unfiltered'],['low','Low confidence']];
+function effWith(m,s,rev){const idx=LEVELS.indexOf(s.level);if(m.min>idx)return'keep';if(m.src==='rule')return'censor';return (rev&&rev[m.id])||m.an}
+function effOf(g,m,s){return effWith(m,s,g.rev)}
+function leftOutWith(s,rev){return UNC.filter(u=>u.lost&&u.m.some(m=>effWith(m,s,rev)==='censor'))}
+function appliedLeft(g){return g.applied?leftOutWith(g.applied,g.applied.rev):[]}
+function partialApplied(g){return appliedLeft(g).length>0}
+function leftText(n){return n===1?'1 line left out, uncensored':`${n} lines left out, uncensored`}
+function lineInfo(g,u,s){return{cens:u.m.some(m=>effOf(g,m,s)==='censor'),low:u.m.some(m=>m.src==='ctx'&&m.conf<thv(s))}}
+function lineShown(g,u,s){const f=S.lfilter||'all',i=lineInfo(g,u,s);return f==='all'||(f==='censored'&&i.cens)||(f==='left'&&!i.cens)||(f==='low'&&i.low)}
+function maskW(m){return S.revealAll?`<strong>${m.w}</strong>`:'<span class="mask" aria-label="masked word">▇▇▇▇▇</span>'}
+function lineRow(g,u,s){const i=lineInfo(g,u,s),idx=LEVELS.indexOf(s.level);const ctxIn=u.m.filter(m=>m.src==='ctx'&&m.min<=idx);const rule=u.m.some(m=>m.src==='rule'&&m.min<=idx);
+  const quote=u.parts.map(p=>typeof p==='number'?maskW(u.m[p]):p).join('');
+  const ctl=ctxIn.map((m,k)=>{const eff=effOf(g,m,s);const anl=m.an==='censor'?'Censor':'Leave unfiltered';return `<div class="mrow"><span class="mlab muted">Match ${k+1}</span><span class="mctl"><span class="seg" role="group" aria-label="Choice for match ${k+1}"><button type="button" data-rv="${m.id}:censor" aria-pressed="${eff==='censor'}">Censor</button><button type="button" data-rv="${m.id}:keep" aria-pressed="${eff==='keep'}">Leave unfiltered</button></span>${g.rev[m.id]?`<button type="button" class="btn sec sm" data-rv="${m.id}:analysis">Back to analysis result (${anl})</button>`:''}</span></div>`}).join('');
+  return `<div class="line"><div class="row"><span class="chip ${i.cens?'ok':''}">${i.cens?'Censored':'Left unfiltered'}</span>${i.low?'<span class="chip warn">Low confidence</span>':''}</div><div class="quote">${quote}</div><p class="small muted">Inferred from audio. This is not the game’s subtitle text.${u.lost?' One word here has no timing yet, so only the original can be previewed.':''}</p>${rule?'<p class="small muted">Censored by a fixed word-list rule. There is no per-line choice.</p>':''}${ctl}${previewBtns('a',u.id,!!u.lost)}</div>`}
+function searchWords(u){return u.parts.filter(p=>typeof p==='string').join(' ').toLowerCase()}
+function linesList(g,s){if(!S.tools.ctx)return CTX_BLOCK;const q=(S.lq||'').toLowerCase();const rows=UNC.filter(u=>!q||searchWords(u).includes(q)).filter(u=>lineShown(g,u,s));return rows.length?rows.map(u=>lineRow(g,u,s)).join(''):'<div class="line muted">No lines match.</div>'}
+function coverItems(g,s,rev){const lost=leftOutWith(s,rev);const it=['<strong>2</strong> unsupported files. Muteinous can’t read their format, so nothing in them is filtered.','<strong>14</strong> files were not reached by the scan.'];if(uncovered(g,s))it.push('<strong>3</strong> Wwise audio files, not read because vgmstream isn’t downloaded. Their lines are not filtered.');if(lost.length)it.push(`<strong>${lost.length}</strong> ${lost.length>1?'words':'word'} could not be timed, in ${lost.map(u=>`“${maskedQuote(u)}”`).join(' and ')}. ${lost.length>1?'Those lines are left out and stay':'That line is left out and stays'} uncensored.`);it.push('<strong>5</strong> lines in another language were skipped. Warning only; this doesn’t block Apply.');it.push('<strong>9</strong> lines whose language is not verified are still filtered as English. Warning only; this doesn’t block Apply.');return it}
+function coverList(g,s,rev){return `<ul class="plain">${coverItems(g,s,rev).map(x=>`<li>${x}</li>`).join('')}</ul>`}
+function maskedQuote(u){return u.parts.map(p=>typeof p==='number'?maskW(u.m[p]):p).join('')}
+function notCovered(g,s){return `<p class="small">Counts from this scan only. They don’t mean the game is clean or fully censored.</p>${coverList(g,s,g.rev)}`}
+function linesPage(){const g=G(S.gid),s=gsel(g);return `<h1 class="pt">All found lines · ${g.title}</h1>
+  <p class="muted small">Lines the scan found in this game. Transcripts are inferred from the audio, not taken from the game’s subtitles, and may be wrong.</p>
+  <p class="warnrow"><span class="warnwrap"><button type="button" class="btn sec" data-act="revealAll">${S.revealAll?'Mask all':'Reveal all'}</button><span class="small muted">May contain spoilers and strong language. Words are masked each time you open this page.</span>${tipBtn('spoil','warn')}</span></p>
+  <div class="card"><h2>Not covered</h2>${notCovered(g,s)}</div>
+  <div class="row" style="align-items:flex-end"><label class="field" style="flex:1;min-width:220px">Search the line’s own words<input type="search" id="lq" value="${S.lq||''}" placeholder="For example: told you"></label><div class="seg" role="group" aria-label="Filter lines">${LFILTERS.map(([k,l])=>`<button type="button" data-lfilter="${k}" aria-pressed="${(S.lfilter||'all')===k}">${l}</button>`).join('')}</div></div>
+  <p class="muted small">Search matches the line’s own words and leaves out masked words, so it can’t reveal them. The real list must stay responsive with thousands of lines; this prototype shows a few samples.</p>
+  <div id="lines-list">${linesList(g,s)}</div>
+  <button type="button" class="btn" data-nav="review" data-arg="${g.id}">Back to Close calls</button>`}
+/* settings */
+const SET_TABS=['Filtering defaults','Processing','Tools & downloads','Diagnostics'];
+function settings(){const s=S.settings;const t=S.tools;const tab=S.setTab;
+  const tool=(k,extra)=>{const x=TOOLS[k];return `<div class="tool"><div class="row"><span><strong>${x.name}</strong>${tipBtn('tool:'+k)}${x.req?'':' <span class="chip">optional</span>'}<br><span class="muted small">${t[k]?'Downloaded':'Not downloaded'} · ${x.size}</span><br><span class="muted small">Licence: ${x.license}</span></span>${t[k]?'<span class="chip ok">Ready</span>':`<button type="button" class="btn sec" data-act="dl" data-arg="${k}">Download</button>`}</div>${extra||''}</div>`};
+ const panels={
+ 'Filtering defaults':`<div class="card"><h2>Defaults for new games</h2><p class="muted small">Games you already configured keep their choices. Changing a setting never changes game files; it saves as you go.</p>${defControls()}${XP('control placement')}</div>`,
+ 'Processing':`<div class="card"><h2>Processing</h2><p>Speech recognition and the context check run on the CPU.</p>${XP('control placement')}</div><div class="card"><h2>Close-calls confidence threshold ${tipBtn('thr')}</h2><div class="slider"><input type="range" min="0" max="100" step="5" value="${s.thresh}" data-slide="thresh" aria-label="Close-calls confidence threshold" aria-valuetext="${s.thresh} percent"><output class="sval">${s.thresh}%</output></div></div>`,
+  'Tools & downloads':`<div class="card"><h2>Required models</h2><p class="muted small">Muteinous needs these three models, about 6 GB in all. Each asks before it downloads, and Later is allowed.</p>${tool('censor')}${tool('align')}${tool('ctx')}</div><div class="card"><h2>Optional audio tool</h2>${tool('vgm',`<p class="muted small">Windows x64 only. Muteinous downloads it only after you approve, and only when a game’s scan needs it. The licences and rights note are shown before you approve.</p>`)}</div>`,
+ 'Diagnostics':`<div class="card"><h2>Diagnostics report</h2><p>Prepare a report to review before sharing it. Nothing is sent automatically.</p><button type="button" class="btn sec" data-act="report">Prepare diagnostics report</button>${XP('control placement')}</div>`};
+ const tabs=`<div class="tabs" role="tablist" aria-label="Settings categories">${SET_TABS.map((x,i)=>`<button type="button" role="tab" id="tab${i}" data-stab="${x}" aria-selected="${x===tab}" tabindex="${x===tab?0:-1}">${x}</button>`).join('')}</div><label class="field catsel">Category<select id="catSel">${SET_TABS.map(x=>`<option ${x===tab?'selected':''}>${x}</option>`).join('')}</select></label>`;
+ return `<h1 class="pt">Settings</h1>${outcomeHtml('settings')}${S.setErr?`<div class="msg bad" role="alert">${S.setErr.msg}<br><button type="button" class="btn sec" data-act="retrySet">Retry</button></div>`:''}${tabs}<div role="tabpanel" aria-labelledby="tab${SET_TABS.indexOf(tab)}">${panels[tab]}</div>`}
+function help(){return `<h1 class="pt">Help</h1>${outcomeHtml('help')}${S.helpNote?`<div class="msg info" role="status">${S.helpNote}</div>`:''}<div class="card"><h2>About Muteinous</h2><p>Muteinous version 0.0 (placeholder) · <a href="#" data-act="src">Source code</a></p><p>Subtitles are not censored in this version.</p>${XP('content and layout')}</div><div class="card"><h2>Walkthroughs</h2><p>Revisit the tool setup windows, or the walkthrough of a real game’s scan, choices and Apply. Either one always starts from the beginning, even if you left it unfinished.</p><button type="button" class="btn sec" data-act="frHelp">Revisit tool setup</button><button type="button" class="btn sec" data-act="wkHelp">Revisit the game walkthrough</button>${XP('layout')}</div><div class="card"><h2>Required models</h2><p>Muteinous needs three models, about 6 GB in all. Each asks before it downloads, and Later is allowed.</p><ul><li><strong>Speech recognizer</strong>, about 661 MB · CC-BY-4.0</li><li><strong>Word aligner</strong>, about 378 MB · Apache-2.0, inherited from its base model; the converted file has no verified licence</li><li><strong>Context model · Phi-4-mini</strong>, about 4.92 GB · MIT</li></ul><p class="muted small">Without the speech recognizer or word aligner, a scan can’t analyse speech. Without the context model, a scan still runs, but decisions, Close calls and Apply stay blocked.</p><button type="button" class="btn sec" data-act="dl" data-arg="censor">Download speech recognizer</button><button type="button" class="btn sec" data-act="dl" data-arg="align">Download word aligner</button><button type="button" class="btn sec" data-act="dl" data-arg="ctx">Download context model</button>${XP('help layout')}</div><div class="card"><h2>Filtering levels</h2>${lvPick()}<div class="warnrow" style="margin:8px 0"><span class="warnwrap"><button type="button" class="btn sec" data-act="helpReveal">${S.helpReveal?'Mask examples':'Reveal examples'}</button>${tipBtn('lvwarn','warn')}</span></div>${lvTable()}<p class="muted small">Each word in the table is graded mild, moderate, strong or severe in the word catalog. Choosing a level here only changes what this table shows, not your settings. Tiers and presets follow the core entries of the word catalog in the source code, and the example words are a few of those entries.</p>${XP('help section content and wording')}</div>`}
+function defControls(){const s=S.settings;return `${levelCards('dlvl',s.level)}<h3>Voices</h3><div class="treat"><div class="tpanel"><label class="swrow"><span><span class="t">Censor voices</span>${tipBtn('voice')}</span><input type="checkbox" class="sw" role="switch" data-setb="voiceOn" ${s.voiceOn?'checked':''}></label><div><div class="exrow">${pills('dvT','Default voice style',VT,s.voiceT,VT_OK,!s.voiceOn,'data-setr="voiceT"')}</div></div></div></div></div>`}
+/* job */
+function jobView(){const j=S.job,ap=j.type==='apply',pre=ap&&j.phase==='preparing';
+ const phase=ap?(pre?'<div class="msg info" role="status"><strong>Preparing.</strong> Nothing is installed yet. No game files are changed until preparation succeeds.</div>':'<div class="msg warn" role="status"><strong>Installing.</strong> Game files may be changing now. If this stops or fails, what is applied is unknown.</div>'):'';
+ const ctl=j.stopping?'<button type="button" class="btn sec" data-act="stopped">Safe stopping point reached (simulated)</button>':ap?(pre?'<button type="button" class="btn sec" data-act="applyPhase">Preparation finished (simulated)</button><button type="button" class="btn sec" data-act="failJob">Preparation fails (simulated)</button>':'<button type="button" class="btn sec" data-act="finish">Finish task (simulated)</button><button type="button" class="btn sec" data-act="failJob">Installing fails (simulated)</button><button type="button" class="btn sec" data-act="finishPartial">Finish with a partial result (simulated)</button>'):'<button type="button" class="btn sec" data-act="finish">Finish task (simulated)</button>'+(j.type==='restore'?'<button type="button" class="btn sec" data-act="finishPartial">Finish with a partial result (simulated)</button>':'');
+ const jd=ap?(pre?'Preparing the scope you confirmed. Nothing is installed until preparation succeeds.':'Installing the scope you confirmed. Game files may be changing now.'):j.detail;return `<h1>${j.title}</h1><p>${jd}</p>${j.note?`<div class="msg info">${j.note}</div>`:''}${phase}<div class="bar" aria-label="Progress unknown"></div>${j.stopping?'<div class="msg warn" role="status"><strong>Stopping…</strong> Waiting for a safe stopping point. The task isn’t reported as stopped until then, and nothing else can start.</div>':'<button type="button" class="btn sec" data-act="stopAsk">Stop</button>'}${S.disc.status==='running'?'<p class="muted small">Game discovery continues in the background.</p>':''}${S.busyMsg?`<div class="msg warn" role="alert">${S.busyMsg}</div>`:''}<p class="muted small">Other screens are unavailable until this task finishes or is stopped.${XP('layout and wording')}</p><div class="proto"><strong>Prototype controls</strong> (not part of the app)<br>${ctl}<button type="button" class="btn sec" data-act="another">Try to start another task</button></div>`}
+/* ---------- jobs ---------- */
+function runJob(j){S.job=j;S.busyMsg='';render();window.scrollTo(0,0)}
+function afterPage(j){if(j.ret==='help')return['help',null];if(j.ret==='settings')return['settings',null];if(j.ret==='firstrun')return['home',null];if(j.ret==='games')return['games',null];return['game',j.gid]}
+function endJob(kind,ex){const j=S.job;S.job=null;S.exShown=false;if(j.gid)delete S.gstep[j.gid];const [p,gid]=afterPage(j);S.page=p;S.gid=gid;const key=j.ret==='settings'?'settings':j.ret==='firstrun'?'firstrun':j.ret==='games'?'games':j.ret==='help'?'help':'game:'+j.gid;ex=Object.assign({phase:j.phase},ex||{});
+ if(S.hist.length&&S.hist[S.hist.length-1].page===p&&S.hist[S.hist.length-1].gid===gid)S.hist.pop();
+ const r=j.done(kind,key,ex);if(r!==false&&j.dep&&kind==='success')return startNext(j);if(S.closeAfter){S.closeAfter=false;closeApp(kind==='stopped'?'The task stopped safely, then Muteinous closed as you chose.':'The task finished, so Muteinous closed as you chose.')}
+ render()}
+function startNext(j){const d=j.dep;d()}
+function title(g){return g?gname(g):''}
+function isExp(g){return g.loader==='unverified'}
+function applyScope(g){const s=gsel(g),cens=u=>u.m.some(m=>effOf(g,m,s)==='censor');const edit=UNC.filter(u=>!u.lost&&cens(u)),left=UNC.filter(u=>u.lost&&cens(u)),kept=UNC.filter(u=>!cens(u));const matches=edit.reduce((n,u)=>n+u.m.filter(m=>effOf(g,m,s)==='censor').length,0);return{s,edit,left,kept,matches,wwise:uncovered(g,s)}}
+function countText(sc){const n=sc.edit.length,m=sc.matches;return `${n} line${n===1?'':'s'} (${m} match${m===1?'':'es'})`}
+function applyDialog(g){const sc=applyScope(g),exp=isExp(g);const ap=S.apDlg&&S.apDlg.gid===g.id?S.apDlg:(S.apDlg={gid:g.id,left:false,exp:false});
+  const ready=(!sc.left.length||ap.left)&&(!exp||ap.exp);const n=sc.edit.length,m=sc.matches,k=sc.kept.length;
+  const how=g.install==='replace'?'A game file is replaced with the censored version. The original is saved first, so Remove censoring can put it back.':'A separate mod file is added. The game’s own files are not changed.';
+  const willChange=`<h3>What will change</h3><ul><li><strong>${countText(sc)}</strong> will be censored, at the ${sc.s.level} level.</li><li>${how}</li><li>${k} line${k===1?' stays':'s stay'} unfiltered by your choices or the analysis.</li></ul>`;
+  const leftHtml=`<h3>What is left out</h3>${sc.left.length?`<ul>${sc.left.map(u=>`<li>“${maskedQuote(u)}”: one word has no timing yet, so it can’t be edited. This line stays uncensored.</li>`).join('')}</ul>`:'<p class="small">No line is left out for lack of timing.</p>'}<h3>Not covered</h3>${coverList(g,sc.s,g.rev)}`;
+  const tickL=sc.left.length?`<p><label><input type="checkbox" data-apt="left"${ap.left?' checked':''}> I understand these lines are left out and stay uncensored, and ${title(g)} will show as partly censored.</label></p>`:'';
+  const expB=exp?`<div class="msg warn" role="alert"><strong>Experimental installation.</strong> Game acceptance and playback are unverified. Muteinous can’t confirm that ${title(g)} loads or uses this change.</div><p class="small"><strong>Proposed change:</strong> ${how}</p><p class="small"><strong>How to undo it:</strong> Remove censoring puts the saved original back.</p><p><label><input type="checkbox" data-apt="exp"${ap.exp?' checked':''}> I approve this experimental test installation. This approval is separate from Apply and covers only this test.</label></p>`:'';
+  modal(exp?`Experimental installation · ${title(g)}`:`Apply censoring to ${title(g)}?`,`<p class="eyebrow">Confirm before anything starts</p><p>Nothing is prepared or installed until you press Apply.</p>${expB}${willChange}${leftHtml}${tickL}${XP('apply confirmation wording')}`,[{l:exp?'Apply (experimental)':'Apply',dis:!ready,f:()=>applyConfirm(g)},{l:'Cancel',cls:'sec',f:()=>{}}],true);
+  const bl=$('[data-apt=left]');if(bl)bl.onchange=()=>{ap.left=bl.checked;applyDialog(g)};
+  const be=$('[data-apt=exp]');if(be)be.onchange=()=>{ap.exp=be.checked;applyDialog(g)};
+}
+function applyConfirm(g){const ap=S.apDlg&&S.apDlg.gid===g.id?S.apDlg:{left:false,exp:false},sc=applyScope(g);S.apDlg=null;if(sc.left.length&&!ap.left)return;if(isExp(g)&&!ap.exp)return;
+  g.subm=Object.assign({},gsel(g),{rev:Object.assign({},g.rev),install:g.install,exp:isExp(g)});g.droppedIds=[];applyJob(g);render()}
+function applyJob(g){g.offer=null;runJob({type:'apply',phase:'preparing',gid:g.id,title:`Applying censoring · ${title(g)}`,detail:'Preparing the scope you confirmed. Nothing is installed until preparation succeeds.',stopTxt:'Muteinous will reach a safe stopping point first. Nothing is reported as applied until installation finishes.',
+  done(kind,key,ex){applyDone(g,key,kind,ex)}})}
+function applyDone(g,key,kind,ex){const pre=!!ex&&ex.phase==='preparing';const sub=g.subm||{};
+  if(kind==='success'){const a=Object.assign({},sub);g.applied=a;g.appliedKnown=true;g.external=false;g.dash=true;g.offer=null;discard(g);
+    const left=appliedLeft(g),partly=left.length>0;const parts=[];if(partly)parts.push(`${left.length} line${left.length>1?'s were':' was'} left out and stay${left.length>1?'':'s'} uncensored`);if(uncovered(g,a))parts.push('Wwise audio files stay not covered until the optional vgmstream tool is downloaded');
+    setOut(key,{kind:'success',keep:partly,title:a.exp?'Experimental installation applied.':partly?'Partly censored.':'Censoring applied.',text:`${title(g)} was updated with your choices.`+(a.exp?' Game acceptance and playback are unverified.':'')+(parts.length?' '+parts.join('. ')+'.':'')+(partly?' The game is not fully censored.':'')})}
+  else if(pre){g.offer={type:kind==='stopped'?'restart':'retry',sub:g.subm};S.gstep[g.id]=4;
+    setOut(key,kind==='stopped'?{kind:'stopped',title:'Nothing was changed.',text:'Preparation was stopped before anything was installed. Your previous applied state stands.',steps:['Restart with the choices you submitted when you’re ready.'],apply:g.id}:{kind:'failed',title:'Nothing was changed.',text:'Preparation failed for a line in the chosen scope, so the whole Apply failed. Nothing was dropped automatically, and your previous applied state stands.',steps:['Retry with the choices you submitted. The scope stays the same.'],details:'Example preparation error (simulated). No keys or private paths are shown here.',apply:g.id})}
+  else{g.applied=g.applied||Object.assign({},sub);g.appliedKnown=false;g.dash=false;g.offer={type:kind==='stopped'?'restart':'retry',sub:g.subm};S.gstep[g.id]=4;
+    setOut(key,{kind:kind==='stopped'?'stopped':kind==='partial'?'partial':'failed',title:kind==='stopped'?'Stopped while installing.':kind==='partial'?'Installing only partly finished.':'Installing failed.',text:'Some game files may already be changed, so what is applied is unknown. The previous applied state is not shown as current. Muteinous has not put anything back automatically.',steps:['Remove censoring puts the saved originals back.','Or retry or restart with the choices you submitted, if the safety checks allow it.'],details:'Example installation error (simulated). No keys or private paths are shown here.',apply:g.id,restore:g.id})}}
+function jumpApplyFail(g,kind,phase){g.applied=Object.assign({},gsel(g),{rev:Object.assign({},g.rev)});g.appliedKnown=true;g.subm=Object.assign({},gsel(g),{rev:{},install:g.install,exp:false});applyDone(g,'game:'+g.id,kind,{phase})}
+function retryApplyAsk(g){const o=g.offer;if(!o||o.blocked||g.recovery)return;const verb=o.type==='restart'?'Restart':'Retry';const dirty=editsDiffer(g);
+ modal(`${verb} this task?`,`<p>${o.type==='restart'?'It may not continue from where it stopped. ':''}Muteinous will use the choices you submitted (${fmt(o.sub)}), not your current settings or newer edits, and only if safety checks allow.</p>${dirty?'<p class="msg warn" role="alert">You have newer edits that haven’t been submitted. Continuing discards them. Cancel keeps them.</p>':''}`,
+ [{l:dirty?`Discard edits and ${verb.toLowerCase()}`:verb,f:()=>{if(dirty)discard(g);applyNow(g);render()}},{l:'Cancel',cls:'sec',f:()=>{}}])}
+function scanJob(g,skipVgm){g.vgmSkipped=!!(g.vgmNeed&&skipVgm);
+  runJob({type:'scan',gid:g.id,title:`Scanning content · ${title(g)}`,detail:'Looking through this installation’s game content.',stopTxt:'Muteinous will reach a safe stopping point first. A stopped scan is not reported as finished.',
+   done(kind,key){if(kind==='success'){S.gstep[g.id]=2;g.scanned=true;if(g.offer&&S.scen.rescanBlocks)g.offer.blocked=true;g.mapState='verified';g.mapKind='local';g.mapName='Local scan';g.mapVer='just now';g.usedLocal=true;g.unc=true;
+  let dropped=[];if(g.subm&&g.subm.rev){Object.keys(g.subm.rev).forEach(id=>{const u=UNC.find(x=>x.m.some(m=>m.id===id));if(u&&u.lost&&!g.droppedIds.includes(id)){dropped.push(u);g.droppedIds.push(id)}})}
+  g.dropped=dropped.length?{count:dropped.length,lines:dropped.map(u=>u.parts.map(p=>typeof p==='number'?'▇▇▇▇▇':p).join(''))}:null;discard(g);
+  setOut(key,{kind:'success',title:'Scan finished.',text:(S.tools.ctx?'Counts and close calls are ready below.':'Counts are ready below. Decisions and close-call review are blocked until the context model is downloaded.')+(g.vgmSkipped?' Wwise audio files were not read, so they are listed as not covered.':'')})}
+  else if(kind==='stopped')setOut(key,{kind:'stopped',title:'Scan stopped.',text:'It didn’t finish, so counts and close calls may be missing.'});
+  else setOut(key,{kind:'failed',title:'The scan didn’t finish.',text:'Muteinous couldn’t finish reading this game’s content.',steps:['Try the scan again.','If a key was entered, check that it is correct.'],details:'Example error (simulated). No keys are shown.',retry:'scan',retryArg:g.id})}})}
+function downloadJob(k,ret,dep,gid){const x=TOOLS[k];runJob({type:'download',gid,ret,dep,title:`Downloading · ${x.name}`,detail:'Downloading the tool you approved.',stopTxt:'The download will be cancelled. The task that needs it will not start.',
+ done(kind,key){if(kind==='success'){S.tools[k]=true;setOut(key,{kind:'success',title:x.name+' downloaded.',text:dep?'Continuing with your task.':'It is ready to use.'});if(ret==='firstrun')frAdvance();return true}
+ if(ret==='firstrun'){S.fr.err=kind==='stopped'?'The download was cancelled. You can try again or skip it.':'The download failed: the host couldn’t be reached (simulated). You can try again or skip it.';S.fr.shown=false}setOut(key,{kind:kind==='stopped'?'stopped':'failed',title:kind==='stopped'?'Download cancelled.':'Download failed.',text:(kind==='stopped'?'You stopped it':'The download host couldn’t be reached (simulated)')+(dep?', so the task that needs it didn’t start.':'.'),steps:['Retry the download when you’re ready.'],retry:'again',retryArg:key,again:()=>downloadJob(k,ret,dep,gid)});return false}})}
+function askTool(k,ret,dep,gid,onLater){const x=TOOLS[k];modal(`Download the ${x.name.toLowerCase()}?`,`<p>${x.why}</p><p class="muted">Size: ${x.size}.</p><p class="small"><strong>Licence:</strong> ${x.license}.</p>${XP('model consent wording')}`,[{l:'Download',f:()=>downloadJob(k,ret,dep,gid)},{l:'Later',cls:'sec',f:()=>{if(onLater)onLater()}}],true)}
+function vgmScanAsk(g){const x=TOOLS.vgm;modal(`Download ${x.name}?`,`<p>${title(g)} has Wwise audio banks. Its audio can’t be read without this optional decoder, so the scan needs it to read those files.</p><p class="muted">Size: ${x.size}. Windows x64 only.</p><p class="small"><strong>Licences:</strong> ${x.license}.</p><p class="small"><strong>Rights note:</strong> ${x.rights}</p><p class="muted small">Muteinous downloads it from the vgmstream project’s own release, and only after you agree. Not now scans without it. The Wwise audio files are then listed as not covered.</p>${XP('consent wording')}`,[{l:'Download',f:()=>downloadJob('vgm','game',()=>scanStart(g),g.id)},{l:'Not now',cls:'sec',f:()=>{scanJob(g,true)}}],false)}
+function applyNow(g){const ca=canApply(g);if(!ca.ok){render();return}S.apDlg={gid:g.id,left:false,exp:false};applyDialog(g)}
+function vgmAsk(){const x=TOOLS.vgm;modal(`Download ${x.name}?`,`<p>Some game audio (Wwise audio banks) needs this optional decoder. Muteinous asks again when a scan of a game needs it. Muteinous downloads ${x.name} from the vgmstream project’s own release, and only after you agree.</p><p class="muted">Size: ${x.size}. Windows x64 only.</p><p class="small"><strong>Licences:</strong> ${x.license}. The download doesn’t include third-party licence texts or source; see the upstream project’s licence files.</p><p class="small"><strong>Rights note:</strong> ${x.rights}</p>${XP('consent wording')}`,[{l:'Download',f:()=>downloadJob('vgm','settings',null,null)},{l:'Cancel',cls:'sec',f:()=>{}}],true)}
+function applyStart(g){const ca=canApply(g);if(!ca.ok)return;if(S.scen.subFail){S.scen.subFail=false;g.subErr=true;drawScen();render();return}g.subErr=false;applyNow(g)}
+function scanStart(g){const go=()=>{
+  const sp=['censor','align'].find(k=>!S.tools[k]);
+  if(sp)return askTool(sp,'game',()=>scanStart(g),g.id,()=>{setOut('game:'+g.id,{kind:'stopped',title:'Scan did not start.',text:`${TOOLS[sp].name} isn’t downloaded. Without the speech recognizer and word aligner, a scan can’t analyse speech, so nothing was scanned.`,steps:['Press Scan this game to be asked again.']});render()});
+  if(g.vgmNeed&&!S.tools.vgm)return vgmScanAsk(g);
+  scanJob(g,false)};
+  if(g.needsKey&&!g.keyOk){keyDialog(g,go)}else go()}
+ function keyDialog(g,go){modal(`Enter key ${tipBtn('aes')}`,`<p>The key is checked against the installed files and never shown after saving.</p><label class="field">Key<input type="password" id="keyIn" autocomplete="off" spellcheck="false"></label><div id="keyMsg" class="small" role="alert"></div>`,[{l:'Continue',f:()=>{const v=$('#keyIn')?.value||'';}},{l:'Cancel',cls:'sec',f:()=>{}}]);
+  modalH[0]=null;const root=$('#modalRoot');const btn=root.querySelector('[data-m="0"]');btn.removeAttribute('data-m');btn.onclick=()=>{const v=$('#keyIn').value.trim();const kerr=(t,x)=>{const m=$('#keyMsg');m.className='msg bad';m.innerHTML=`<strong>${t}</strong><p>${x}</p>`;$('#keyIn').setAttribute('aria-invalid','true');$('#keyIn').focus()};if(!v){kerr('Enter a key.','A key is required.');return}g.keyOk=true;g.facts.missing=[];g.facts.voices={available:true,reason:''};g.vts=VT;closeModal();render();go()}}
+function restoreAsk(g){modal('Remove censoring?',`<p>This removes Muteinous censoring from ${title(g)} and puts its files back as they were. Muteinous checks the files first, so this can take a moment.</p><p>Your last applied choices are remembered, and nothing is censored again unless you press Apply.</p>`,[{l:'Remove censoring',f:()=>{discard(g);g.offer=null;if(g.needsKey&&!g.keyOk&&false){}runJob({type:'restore',gid:g.id,title:`Removing censoring · ${title(g)}`,detail:'Removing Muteinous censoring from this installation.',stopTxt:'Muteinous will reach a safe stopping point first. Removing censoring will not be reported as complete.',
+ done(kind,key){if(kind==='success'){g.applied=null;g.external=false;g.appliedKnown=true;setOut(key,{kind:'success',title:'Censoring removed.',text:'Muteinous censoring was removed from this installation. Your last submitted choices are remembered; nothing was reapplied.'})}else if(kind==='partial'){g.applied=g.applied||{level:'Moderate',voiceOn:true,voiceT:'Silence'};g.appliedKnown=false;setOut(key,{kind:'partial',title:'Removing censoring only partly finished.',text:'Some Muteinous changes were removed, but others couldn’t be, because the files were changed elsewhere. Muteinous kept its records and can’t say exactly what is still installed.',steps:['Try removing censoring again when you’re ready.'],details:'Example conflict (simulated).'})}else if(kind==='stopped')setOut(key,{kind:'stopped',title:'Removing censoring stopped.',text:'It wasn’t completed. Some Muteinous changes may remain.',steps:['Try removing censoring again when you’re ready.']});else setOut(key,{kind:'failed',title:'Removing censoring didn’t finish.',text:'Muteinous kept the records it needs and won’t claim censoring was removed.',steps:['Try removing censoring again.'],details:'Example error (simulated).',retry:'restoreAsk',retryArg:g.id})}});}},{l:'Cancel',cls:'sec',f:()=>{}}])}
+function cleanupJob(ids,gid){runJob({type:'cleanup',ret:gid?undefined:'games',gid:gid,title:'Cleaning up leftover files',detail:`Removing proven Muteinous files for ${ids.length} uninstalled game${ids.length>1?'s':''}. The game folders aren’t touched.`,stopTxt:'Files already removed stay removed. Protected or unfinished files are kept.',
+ done(kind,key){const gs=ids.map(G);
+ if(kind==='success'&&!S.scen.cleanupFail){gs.forEach(g=>{S.known=S.known.filter(x=>x!==g.id)});if(gid){S.page='games';S.gid=null}setOut(key,{kind:'success',title:'Cleanup finished.',text:'The leftover files and the entries were removed.'});return}
+ if(kind==='success'){setOut(key,{kind:'partial',title:'Cleanup couldn’t safely finish.',text:'Some files are protected or unfinished, so they were kept.'});return}
+ if(kind==='stopped')setOut(key,{kind:'stopped',title:'Cleanup stopped.',text:'It wasn’t completed. Some files were removed; protected or unfinished files and the entries were kept.'});
+ else setOut(key,{kind:'failed',title:'Cleanup didn’t finish.',text:'Nothing is claimed as removed beyond what Muteinous verified. Entries were kept.',details:'Example error (simulated).'})}})}
+function stopAsk(){const j=S.job;modal('Stop this task?',`<p>${j.stopTxt}</p>${XP('wording')}`,[{l:'Stop',cls:'danger',f:()=>{S.job.stopping=true;render()}},{l:'Keep going',cls:'sec',f:()=>{}}])}
+function closeApp(why){$('#closed').hidden=false;$('#closedWhy').textContent=why;Object.values(S.games).forEach(discard)}
+/* ---------- settings save ---------- */
+function setSetting(k,v,apply){const s=S.settings;if(S.scen.saveFail){S.scen.saveFail=false;S.setErr={msg:'Couldn’t save that change. The control is back to its last saved value.',k,v};render();return}
+ S.setErr=null;s[k]=v;render()}
+/* ---------- field binding ---------- */
+function bindFields(){const m=$('#main');
+ m.querySelectorAll('[name=lvl]').forEach(e=>e.onchange=()=>{const g=G(S.gid),s=gsel(g);s.level=e.value;S.note='';render()});
+ const g=(S.page==='game'||S.page==='choices')?G(S.gid):null;
+ if(g){const s=gsel(g);const b=(id,f)=>{const e=$('#'+id);if(e)e.onchange=()=>{f(e);render()}};b('vOn',e=>s.voiceOn=e.checked);m.querySelectorAll('[name=vT]').forEach(e=>e.onchange=()=>{s.voiceT=e.value;render()})}
+ const cs=$('#catSel');if(cs)cs.onchange=()=>{S.setTab=cs.value;render();const n=$('#catSel');if(n)n.focus()};
+m.querySelectorAll('[data-gslide]').forEach(e=>{e.oninput=()=>{const o=e.parentNode.querySelector('.sval');if(o)o.textContent=e.value+'%'};e.onchange=()=>{const g=G(e.dataset.gslide),s=gsel(g);s.thresh=+e.value;render();const n=$('[data-gslide]');if(n)n.focus()}});
+ m.querySelectorAll('[data-slide]').forEach(e=>{e.oninput=()=>{const o=e.parentNode.querySelector('.sval');if(o)o.textContent=e.value+'%'};e.onchange=()=>{setSetting(e.dataset.slide,+e.value);const n=$('[data-slide]');if(n)n.focus()}});
+ m.querySelectorAll('[data-set]').forEach(e=>e.onchange=()=>setSetting(e.dataset.set,e.value));
+ m.querySelectorAll('[data-setb]').forEach(e=>e.onchange=()=>setSetting(e.dataset.setb,e.checked));
+ m.querySelectorAll('[data-setr]').forEach(e=>e.onchange=()=>setSetting(e.dataset.setr,e.value));
+ const lq=$('#lq');if(lq)lq.oninput=()=>{S.lq=lq.value;const g=G(S.gid);$('#lines-list').innerHTML=linesList(g,gsel(g))};const q=$('#q');if(q)q.oninput=()=>{S.q=q.value;$('#list').innerHTML=listHtml(S.known.map(G).filter(x=>!S.q||x.title.toLowerCase().includes(S.q.toLowerCase())))}}
+/* ---------- click dispatch ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go],[data-open],[data-nav],[data-act],[data-rv],[data-reveal],[data-exp],[data-play],[data-filter],[data-stab],[data-wiz],[data-lfilter]');if(!b){if(!e.target.closest('#menuBtn')&&S&&S.menu){}return}
+ const d=b.dataset;
+ if(d.wiz){const g=G(S.gid);const n=Math.max(1,Math.min(4,pStep(g)+(d.wiz==='next'?1:-1)));S.gstep[g.id]=n;S.exShown=false;if(n===3){S.ccShown=false;S.revealAll=false;S.expanded={};S.filter='all';S.playing=''}render();const h=document.querySelector('.wizcard h2');if(h){h.tabIndex=-1;h.focus()}window.scrollTo(0,0);return}
+ if(d.stab){S.setTab=d.stab;render();const t=document.querySelector('[data-stab][aria-selected=true]');if(t)t.focus();return}
+ if(d.go){nav(d.go,d.gid||null);return}
+ if(d.open){nav('game',d.open);return}
+ if(d.nav){nav(d.nav,d.arg);return}
+ if(d.rv){const [id,c]=d.rv.split(':');const g=G(S.gid);gsel(g);const an=UNC.flatMap(x=>x.m).find(x=>x.id===id).an;if(c==='analysis'||c===(an==='censor'?'censor':'keep'))delete g.rev[id];else g.rev[id]=c;render();return}
+ if(d.reveal){S.reveal[d.reveal]=!S.reveal[d.reveal];render();return}
+ if(d.exp){S.expanded[d.exp]=!S.expanded[d.exp];render();return}
+ if(d.play){S.playing=S.playing===d.play?'':d.play;render();return}
+ if(d.lfilter){S.lfilter=d.lfilter;render();return}
+if(d.filter){S.filter=d.filter;render();return}
+ const a=d.act,arg=d.arg;e.preventDefault();
+ switch(a){
+ case'rescan':startDisc();break;
+ case'dismissOut':{const o=S.out[arg];if(o&&o.apply)G(o.apply).offer=null;delete S.out[arg];render();break}
+ case'dismissOffer':G(arg).offer=null;render();break
+ case'again':{const o=S.out[arg];if(o&&o.again)o.again();break}
+ case'review':nav('review',arg);break
+ case'revealAll':S.revealAll=!S.revealAll;render();break
+ case'retryApply':retryApplyAsk(G(arg));break
+ case'applyPhase':S.job.phase='installing';render();break;case'failJob':endJob('failed');break;case'stopped':endJob('stopped');break
+ case'finishPartial':endJob('partial');break;
+ case'dismissDrop':G(arg).dropped=null;render();break;
+ case'scan':scanStart(G(arg));break;
+ case'tip':showTip(b,arg);break;
+ case'helpLevel':S.helpLevel=arg;render();break;
+ case'ccToggle':S.ccShown=!S.ccShown;render();break; case'exToggle':S.exShown=!S.exShown;render();break;
+ case'helpReveal':S.helpReveal=!S.helpReveal;render();break;
+ case'levelHelp':{hideTip();const gid=S.gid,inWf=gid&&WF.includes(S.page);S.keepNext=!!inWf;nav('help');S.helpLevel=arg||null;S.keepNext=false;S.held=inWf?gid:null;render();break}
+
+ case'verify':{const g=G(arg);g.mapState='verified';toast('Content information verified compatible (simulated).');render();break}
+ case'apply':applyStart(G(arg));break;
+ case'dashEdit':{const g=G(arg);g.dash=false;S.gstep[g.id]=2;render();break}
+ case'restoreAsk':restoreAsk(G(arg));break;
+ case'cleanup1':{const g=G(arg);cleanupJob([g.id],g.id);break}
+ case'dl':{const k=arg,inG=S.gid&&WF.includes(S.page);if(k==='vgm'){vgmAsk();break}askTool(k,inG?'game':S.page==='help'?'help':'settings',null,inG?S.gid:null,null);break}
+ case'retrySet':{const e=S.setErr;S.setErr=null;if(e)setSetting(e.k,e.v);break}
+ case'recheck':{const g=G(arg);runJob({type:'recovery',gid:g.id,title:`Checking recovery · ${title(g)}`,detail:'Reading the interrupted change’s records. This check doesn’t change game files.',stopTxt:'The check will end. Nothing has been changed.',
+  done(kind,key){if(kind==='success'){if(g.rcDone&&S.scen.rcResult==='action'){g.recovery=false;g.rc=null;g.rcDone=false;if(g.applied&&g.appliedKnown&&!g.external){g.dash=true;delete S.gstep[g.id]}setOut(key,{kind:'success',title:'Recovery resolved.',text:'A fresh check found no unresolved interruption. Changes to this game are allowed again. '+recState(g)})}else{g.rc=S.scen.rcResult==='action'?(g.rc==='verify'?'action':'action'):'none';setOut(key,{kind:'success',title:'Recovery check finished.',text:g.rc==='none'?'No safe action was established.':'A safe action is offered below.'})}}
+  else if(kind==='stopped')setOut(key,{kind:'stopped',title:'Check stopped.',text:'Nothing was changed.'});else setOut(key,{kind:'failed',title:'The check didn’t finish.',text:'The installation stays protected.',retry:'recheck',retryArg:g.id})}});break}
+ case'recAction':{const g=G(arg);runJob({type:'recAction',gid:g.id,title:`Recovering · ${title(g)}`,detail:'Finishing the interrupted change, then checking the result (example).',stopTxt:'Muteinous will reach a safe stopping point first. Records are kept.',
+  done(kind,key){if(kind==='success'){g.recovery=false;g.rc=null;g.rcDone=false;if(g.applied&&g.appliedKnown&&!g.external){g.dash=true;delete S.gstep[g.id]}setOut(key,{kind:'success',title:'Recovery resolved.',text:'The interrupted change was finished and checked. Changes to this game are allowed again. '+recState(g)})}else if(kind==='stopped')setOut(key,{kind:'stopped',title:'Stopped before finishing.',text:'The installation stays protected and records are kept.'});else setOut(key,{kind:'failed',title:'The action didn’t finish.',text:'The installation stays protected.'})}});break}
+  case'key':{const g=G(arg),go=()=>{};keyDialog(g,go);break}
+  case'report':modal('Diagnostic report',`<p>Review this privacy-safe local report and submit it by hand if you choose. Nothing uploads automatically; there is no telemetry.</p><pre class="small" style="white-space:pre-wrap;background:var(--surf2);padding:8px;border-radius:6px">Engine not recognised\nNo entry names, paths, game text or audio</pre>`,[{l:'Close',f:()=>{}}]);break;
+ case'src':toast('Opens the source code page (placeholder).');break;
+ case'wkNext':if(S.wk.step<3){S.wk.step++;tourGo()}else tourEnd();render();break;
+ case'wkBack':if(S.wk.step>0){S.wk.step--;tourGo()}render();break;
+ case'wkSkip':tourEnd();render();break;
+ case'frHelp':Object.assign(S.fr,{done:false,skipped:false,step:0,shown:false,err:''});render();break;
+ case'wkHelp':S.wk.pending=true;S.wk.offered=false;S.wk.shown=false;S.wk.offerGid=null;S.wk.active=false;S.wk.step=0;S.helpNote='The game walkthrough will start the next time you open a game. You can keep using Muteinous in the meantime, and the walkthrough stays skippable.';render();break;
+ case'chooseFolder':chooseFolder();break;
+ case'stopAsk':stopAsk();break;
+ case'finish':{const k=S.scen.nextTask==='fail'?'failed':'success';endJob(k);break}
+ case'another':S.busyMsg='Another task is running. Wait for it to finish before starting another.';render();break;
+ }});
+$('#back').onclick=back;
+$('#menuBtn').onclick=()=>{S.menu=!S.menu;render()};
+$('#readme').onclick=e=>{e.preventDefault();modal('Prototype scope','<p>Simulated flow: Home discovery, games, Scan, Filtering, Close calls, All found lines, Summary and Apply, plus Settings, Help and first-run guidance. The written design and decision log are authoritative.</p>',[{l:'Close',f:()=>{}}])};
+$('#tNotes').onclick=e=>{const b=e.currentTarget;const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);$('#notes').hidden=!on};
+$('#tXp').onclick=e=>{const b=e.currentTarget;const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);document.body.classList.toggle('showxp',on)};
+$('#closeApp').onclick=()=>{if(S.job&&S.job.stopping){S.closeAfter=true;toast('Muteinous will close once the task has stopped safely.',10000);return}if(S.job){modal('Close Muteinous?','<p>A task is still running. Stop and close waits for a safe stopping point. Finish and close lets the task reach its outcome first.</p>',[{l:'Stop and close',cls:'danger',f:()=>{S.closeAfter=true;S.job.stopping=true;render()}},{l:'Finish and close',f:()=>{S.closeAfter=true;toast('Muteinous will close when the task finishes.')}},{l:'Stay',cls:'sec',f:()=>{}}])}else{closeApp(S.disc.status==='running'?'Closed without a warning because only discovery was running.':'Closed. Unsubmitted game choices were discarded.')}};
+function relaunch(){$('#closed').hidden=true;closeModal();S.page='home';S.gid=null;S.hist=[];S.menu=false;S.setTab='Filtering defaults';S.note='';S.busyMsg='';S.closeAfter=false;S.helpNote='';S.wk.active=false;S.reveal={};S.revealAll=false;S.expanded={};Object.values(S.games).forEach(discard);startDisc()}
+$('#reopen').onclick=relaunch;
+$('#secondLaunch').onclick=()=>{if(!$('#closed').hidden){relaunch();return}toast('Muteinous is already open, so the existing window was brought forward instead of opening a second one (simulated).',10000)};
+document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('[data-stab]');if(!t||(e.key!=='ArrowRight'&&e.key!=='ArrowLeft'))return;const i=SET_TABS.indexOf(t.dataset.stab),n=SET_TABS[(i+(e.key==='ArrowRight'?1:SET_TABS.length-1))%SET_TABS.length];S.setTab=n;render();const f=document.querySelector('[data-stab][aria-selected=true]');if(f)f.focus();e.preventDefault()});
+/* ---------- scenarios and jump ---------- */
+const sel=(id,label,opts,key)=>`<label>${label}<select data-sc="${key}">${opts.map(o=>`<option value="${o[0]}" ${S.scen[key]===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>`;
+const chk=(label,key)=>`<label><span><input type="checkbox" data-scb="${key}" ${S.scen[key]?'checked':''}> ${label}</span></label>`;
+function drawScen(){$('#scen').innerHTML=sel('','Next discovery result',[['games','Finds games'],['none','Finds none'],['incomplete','One store library can’t be checked'],['fail','Fails']],'nextDisc')+sel('','Next task result',[['success','Succeeds'],['fail','Fails']],'nextTask')+sel('','Recovery check result',[['action','A safe action exists'],['none','No safe action']],'rcResult')+chk('Next Settings save fails','saveFail')+chk('Cleanup can’t safely finish','cleanupFail')+chk('Next Apply can’t save the submitted choices','subFail')+chk('A rescan makes an earlier Apply retry ineligible','rescanBlocks')+
+  ['reset|Reset to first launch','rescan2|Run discovery now','tool|Toggle speech recognizer downloaded','align|Toggle word aligner downloaded','ctxt|Toggle context model downloaded','vgm|Toggle vgmstream downloaded','ext|Game A changed outside Muteinous','uninst|Game G uninstalled, files remain','prior|Game A has earlier applied choices + review choices','noscan|Game A has no previous scan','unk|Game A applied state unknown','crash|Game A: crash during censoring (needs recovery)','reinstall|Game A reinstalled from the same store','local|Epic library unavailable (toggle)'].map(x=>{const p=x.split('|');return `<button type="button" data-sb="${p[0]}">${p[1]}</button>`}).join('');
+ $('#scen').querySelectorAll('[data-sc]').forEach(e=>e.onchange=()=>{S.scen[e.dataset.sc]=e.value});
+ $('#scen').querySelectorAll('[data-scb]').forEach(e=>e.onchange=()=>{S.scen[e.dataset.scb]=e.checked});
+ $('#scen').querySelectorAll('[data-sb]').forEach(e=>e.onclick=()=>scAct(e.dataset.sb))}
+function scAct(a){const g=G('a');switch(a){
+ case'reset':{const keep=S.scen;fresh(keep);$('#closed').hidden=true;closeModal();render();startDisc();break}
+ case'rescan2':startDisc();break;
+ case'tool':S.tools.censor=!S.tools.censor;toast('Speech recognizer '+(S.tools.censor?'downloaded':'not downloaded'));render();break;
+  case'align':S.tools.align=!S.tools.align;toast('Word aligner '+(S.tools.align?'downloaded':'not downloaded'));render();break;
+  case'ctxt':S.tools.ctx=!S.tools.ctx;toast('Context model '+(S.tools.ctx?'downloaded':'not downloaded'));render();break;
+ case'vgm':S.tools.vgm=!S.tools.vgm;toast('vgmstream '+(S.tools.vgm?'downloaded':'not downloaded'));render();break;
+ case'ext':if(S.known.includes('a')){g.applied=g.applied||{level:'Moderate',voiceOn:true,voiceT:'Silence'};g.subm=g.subm||Object.assign({},g.applied,{rev:{}});g.external=true;toast('Game A now shows a change made outside Muteinous.');render()}else toast('Wait for Game A to be found first.');break;
+  case'uninst':S.leftoverPending=true;S.cleanupAsked=false;G('g').leftover=true;S.known=S.known.concat(['g'].filter(x=>!S.known.includes(x)));toast('Game G is now uninstalled with files remaining.');render();break;
+ case'prior':g.applied={level:'Moderate',voiceOn:true,voiceT:'Silence'};g.subm=Object.assign({},g.applied,{rev:{u1a:'keep',u3a:'keep'}});g.sel=null;g.external=false;g.appliedKnown=true;toast('Game A now has applied choices. Scan it again to see a dropped choice.');render();break;
+ case'noscan':g.mapState='none';g.mapKind='none';g.usedLocal=false;g.scanned=false;g.unc=false;g.sel=null;S.gstep[g.id]=1;toast('Game A now has no previous scan.');render();break;
+ case'unk':g.applied=g.applied||{level:'Moderate',voiceOn:true,voiceT:'Silence'};g.subm=g.subm||Object.assign({},g.applied,{rev:{}});g.appliedKnown=false;g.external=false;render();break;
+ case'crash':g.recovery=true;g.rc=null;g.rcDone=false;toast('Game A was interrupted during censoring.');render();break;
+ case'reinstall':{if(!S.known.includes('a')){toast('Wait for Game A to be found first.');break}const p=g.subm||(g.applied&&Object.assign({},g.applied));g.prefs=p?{level:p.level,voiceOn:p.voiceOn,voiceT:p.voiceT,thresh:thv(p)}:null;g.subm=null;g.applied=null;g.appliedKnown=true;g.external=false;g.recovery=false;g.offer=null;g.droppedIds=[];g.dropped=null;g.sel=null;delete S.out['game:a'];toast('Game A was reinstalled from the same store. Its last submitted basic choices are remembered; review choices and installation evidence are not carried over.',10000);render();break}
+ case'local':S.libDown=!S.libDown;render();break}}
+ function drawJump(){const J=[['Home · first launch',()=>{fresh(S.scen);render();startDisc()}],['Home',()=>nav('home',null)],['Games',()=>nav('games',null)],['Game A dashboard',()=>nav('game','a')],['Game B (key required)',()=>nav('game','b1')],['Game C (codec unknown)',()=>nav('game','c')],['Game H (compatibility unknown)',()=>nav('game','h')],['Game D (needs recovery)',()=>nav('game','d')],['Game E (engine not recognised)',()=>nav('game','e')],['Game F (no censoring writer)',()=>nav('game','f')],['Close calls (Game A)',()=>nav('review','a')],['Settings',()=>nav('settings',null)],['Help',()=>nav('help',null)],['First-open tool setup',()=>{S.tools={censor:false,align:false,ctx:false,vgm:false};Object.assign(S.fr,{done:false,skipped:false,step:0,shown:false,err:''});nav('home',null)}],['All found lines (Game A)',()=>{S.tools={censor:true,align:true,ctx:true,vgm:true};G('a').scanned=true;nav('review','a');S.ccShown=true;render();nav('lines','a')}],['Apply confirmation with left-out lines',()=>{S.tools={censor:true,align:true,ctx:true,vgm:true};G('a').scanned=true;nav('game','a');S.gstep['a']=4;render();applyStart(G('a'))}],['Experimental confirmation (Game K)',()=>{S.tools={censor:true,align:true,ctx:true,vgm:true};const k=G('k');k.mapState='verified';k.mapKind='local';k.mapName='Local scan';k.mapVer='just now';k.scanned=true;k.unc=true;nav('game','k');S.gstep['k']=4;render();applyStart(k)}],['Failure before installing',()=>{S.tools={censor:true,align:true,ctx:true,vgm:true};G('a').scanned=true;nav('game','a');S.gstep['a']=4;jumpApplyFail(G('a'),'failed','preparing');render()}],['Failure while installing',()=>{S.tools={censor:true,align:true,ctx:true,vgm:true};G('a').scanned=true;nav('game','a');S.gstep['a']=4;jumpApplyFail(G('a'),'failed','installing');render()}],['vgmstream consent prompt',()=>{S.tools={censor:true,align:true,ctx:true,vgm:false};nav('game','a');S.gstep['a']=1;render();vgmScanAsk(G('a'))}],['Missing context model',()=>{S.tools={censor:true,align:true,ctx:false,vgm:true};G('a').scanned=true;nav('review','a')}]];
+ $('#jump').innerHTML='<option value="">Choose…</option>'+J.map((x,i)=>`<option value="${i}">${x[0]}</option>`).join('');
+ $('#jump').onchange=e=>{if(e.target.value===''||S.job)return;const jx=J[+e.target.value],f=jx[1];e.target.value='';if(S.known.length<2&&!S.job&&!/first launch|Home$/.test(J[0][0])){}ensureKnown();if(!/^(Home · first launch|First-open tool setup)$/.test(jx[0]))jumpReady();f()}}
+function ensureKnown(){if(S.disc.status==='running'){clearTimeout(S.dt);S.disc.status='done'}if(!S.known.length){S.known=ORDER.slice();S.disc.status='done'}}
+function jumpReady(){S.tools={censor:true,align:true,ctx:true,vgm:true};Object.assign(S.fr,{done:true,skipped:false,step:0,shown:true,err:''});S.wk.pending=false}
+fresh();drawScen();drawJump();render();startDisc();
+</script></body></html>
