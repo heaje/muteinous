@@ -406,6 +406,24 @@ def write_censored_mp3(
                     raise StaleSourceEvidenceError("MP3 PCM format changed")
                 stream.seek(0)
                 original = stream.read()
+                all_frames = parse_frames(
+                    original,
+                    reader._start,
+                    reader._end,
+                    skip_first=False,
+                )
+                if (
+                    all_frames
+                    and not reader._layout._skip_first
+                    and not (original[all_frames[0].offset + 1] & 1)
+                    and original[
+                        all_frames[0].area_offset : all_frames[0].area_offset + 4
+                    ]
+                    in (b"Xing", b"Info")
+                ):
+                    raise UnsupportedFormat(
+                        "CRC-protected MP3 Xing/Info tag is not supported"
+                    )
                 frames = parse_frames(
                     original,
                     reader._start,

@@ -174,9 +174,8 @@ def refresh_lame_music_crc(
 ) -> list[tuple[int, int]]:
     start = tag_frame.offset
     end = start + tag_frame.size
-    crc_size = 0 if source[start + 1] & 1 else 2
     side_size = _side_size(tag_frame.version, tag_frame.channels)
-    cursor = start + 4 + crc_size + side_size
+    cursor = start + 4 + side_size
     if source[cursor : cursor + 4] not in (b"Xing", b"Info") or cursor + 8 > end:
         return []
     flags = int.from_bytes(source[cursor + 4 : cursor + 8], "big")

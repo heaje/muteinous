@@ -25,6 +25,7 @@ from muteinous.plugins.video_games.formats.audio.mp3_frames import (
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
+    UnsupportedFormat,
 )
 
 pytestmark = pytest.mark.portable
@@ -359,6 +360,27 @@ def test_tagged_metadata_and_trailer_are_preserved(tmp_path: Path) -> None:
     assert np.sqrt(np.mean(after[lo:hi] ** 2)) < 0.03 * np.sqrt(
         np.mean(before[lo:hi] ** 2)
     )
+
+
+def test_crc_protected_xing_tag_is_refused(tmp_path: Path) -> None:
+    raw = _tagged()
+    reader = MP3_FORMAT.open(BytesIO(raw), len(raw))
+    reader = cast(MP3Reader, reader)
+    try:
+        frames = parse_frames(raw, reader._start, reader._end, skip_first=False)
+    finally:
+        reader.close()
+    first = frames[0]
+    damaged = bytearray(raw)
+    damaged[first.offset + 1] &= 0xFE
+    damaged[first.offset + 4 : first.offset + 4] = b"\0\0"
+    del damaged[first.offset + first.size : first.offset + first.size + 2]
+    pcm = _pcm(bytes(damaged))
+    source, staged = tmp_path / "crc-protected.mp3", tmp_path / "staged.mp3"
+    source.write_bytes(damaged)
+    with pytest.raises(UnsupportedFormat):
+        _write(source, staged, pcm, _instruction(pcm, ((0.01, 0.2),)))
+    assert not staged.exists()
 
 
 def test_stale_cancelled_and_existing_staged_path(tmp_path: Path) -> None:

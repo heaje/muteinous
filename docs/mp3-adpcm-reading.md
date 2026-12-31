@@ -22,7 +22,7 @@ frame keeps its size; a file whose new data does not fit at any bitrate is
 refused. At very low bitrates (about 16 kbit/s and below), noise-like audio may
 be refused by the staged check. The sample count and file size are kept for
 both formats. MP3 frames with up to two frames of margin on each side of a cut
-are re-encoded. The MP3 LAME tag's music checksum is recomputed when the source checksum is valid; otherwise, the tag is left unchanged. Writers:
+are re-encoded. The MP3 LAME tag's music checksum is recomputed when the source checksum is valid; otherwise, the tag is left unchanged. CRC-protected MP3 files with a Xing/Info tag are refused. Writers:
 [ADPCM WAV](../src/muteinous/plugins/video_games/formats/audio/adpcm_wav_writer.py)
 and [MP3](../src/muteinous/plugins/video_games/formats/audio/mp3_writer.py).
 Synthetic verification only: no real game audio, listening test, or game
