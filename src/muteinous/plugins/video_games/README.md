@@ -32,8 +32,12 @@ incomplete batches retain the individual-sound fallback; see the
 
 UE3 package `SoundNodeWave` PC audio is read in place when supported, and
 chained Wwise streams are listed as separate sounds. See the [UE3 package
-guide](../../../../docs/unreal-package-reading.md) and [Wwise reading
-guide](../../../../docs/wwise-reading.md). No app screen uses these readers yet.
+guide](../../../../docs/unreal-package-reading.md) and [Wwise reading and
+writing guide](../../../../docs/wwise-reading.md). CLI preparation can censor
+already-uncompressed 16-bit PCM Wwise media; other encodings and archive copies
+remain refused, and `other-copy` or `unchecked-copies` can block lines. See the
+[Wwise writing section](../../../../docs/wwise-reading.md#writing-censored-audio-back).
+No app screen uses these readers yet.
 
 CRAF archives are searched in place for SEAD banks; see the
 [CRAF reading guide](../../../../docs/craf-reading.md). No app screen uses this

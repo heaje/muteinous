@@ -51,10 +51,13 @@ refuse. `--leave-changed` restores the other files and leaves those files
 untouched. Scan again before the next apply: restore does not keep file times.
 
 Only silence in loose PCM/ADPCM WAV, Ogg Opus, and MP3, supported direct ZIP/VPK
-audio entries, and eligible direct P3A Ogg Opus entries can be installed. See
+audio entries, eligible direct P3A Ogg Opus entries, and already-uncompressed
+16-bit PCM Wwise media can be installed. See
 [ZIP writing](zip-reading.md#writing-censored-audio-back) and
 [VPK writing](vpk-reading.md#writing-censored-audio-back) for archive behavior
-and limits. Only the censored parts change; ADPCM blocks and MP3 frames around cuts
+and [Wwise writing](wwise-reading.md#writing-censored-audio-back) for Wwise
+behavior and limits. Wwise lines can also be blocked as `other-copy` or
+`unchecked-copies`; see the Wwise guide. Only the censored parts change; ADPCM blocks and MP3 frames around cuts
 are re-encoded once because they are lossy. MP3 headers/side information and
 reservoir bytes holding audio change only around cuts; frame sizes remain fixed
 and other bytes are preserved. The MP3 LAME tag's music checksum is recomputed when the

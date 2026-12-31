@@ -53,9 +53,11 @@ If the volume is refused, the service can run without saving results.
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
 into staged censored loose PCM/ADPCM WAV, loose Ogg Opus, loose MP3, supported
-direct audio entries in ZIP and VPK archives, or eligible Ogg Opus entries in
-P3A archives, and an install plan. See [ZIP writing](zip-reading.md#writing-censored-audio-back)
-and [VPK writing](vpk-reading.md#writing-censored-audio-back).
+direct audio entries in ZIP and VPK archives, eligible Ogg Opus entries in
+P3A archives, or already-uncompressed 16-bit PCM Wwise media, and an install
+plan. See [ZIP writing](zip-reading.md#writing-censored-audio-back),
+[VPK writing](vpk-reading.md#writing-censored-audio-back), and
+[Wwise writing](wwise-reading.md#writing-censored-audio-back).
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
 final freshness check.
@@ -65,12 +67,14 @@ final freshness check.
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
   is unaligned or undecided, or would change and is not a supported loose
-  encoding, supported direct ZIP/VPK audio entry, or eligible direct P3A Ogg
-  Opus entry. P3A bank sounds and other encodings are refused. P3A entries
+  encoding, supported direct ZIP/VPK audio entry, eligible direct P3A Ogg
+  Opus entry, or supported Wwise PCM. P3A bank sounds and other encodings are refused. P3A entries
   without a recognized mod route block as `no-mod-route`; VPK entries use a
   shared `custom/*` route first, otherwise a clean earlier plain-folder route,
   and rewrite the VPK when neither loose-file route is available.
   Unclear VPK load order or a possible competing mod source blocks preparation.
+  Wwise lines can be blocked as `other-copy` or `unchecked-copies`; see the
+  [Wwise writing guide](wwise-reading.md#writing-censored-audio-back).
   Any blocking line refuses preparation
   (`LINES_BLOCKED`) until it is resolved or left out.
   Language that is unverified, or that language rules leave out, is a warning
@@ -117,8 +121,9 @@ final freshness check.
   the content of every file the plan replaces.
 
 Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files, supported direct audio
-entries in ZIP or VPK archives, and direct P3A Ogg Opus entries on the recognized mod
-route are prepared, and only for silence censorship. ZIP entries use the same
+entries in ZIP or VPK archives, direct P3A Ogg Opus entries on the recognized mod
+route, and already-uncompressed 16-bit PCM Wwise media are prepared, and only
+for silence censorship. ZIP entries use the same
 writers and limits as loose files; ZIP banks, nested archives, and other
 encodings are refused. VPK routes are established from game configuration;
 unclear routing, conflicts, signed/unsupported archives and unreproducible

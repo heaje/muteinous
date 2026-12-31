@@ -1,0 +1,319 @@
+"""Portable synthetic tests for Wwise copy accounting."""
+
+import io
+import struct
+from pathlib import Path
+
+import pytest
+
+from muteinous.core.audio.pcm import CensorSpan, PCMFormat
+from muteinous.core.filtering.audio_edits import AudioInstruction
+from muteinous.core.filtering.settings import AudioStyle
+from muteinous.models.segment import SegmentKey
+from muteinous.plugins.video_games.formats.audio.containers import list_bank
+from muteinous.plugins.video_games.formats.audio.wwise_copies import (
+    CopyPlan,
+    CopyProblem,
+    CopyTarget,
+    WwiseIndex,
+    index_wwise,
+    plan_copies,
+)
+from muteinous.plugins.video_games.formats.audio.wwise_writer import (
+    parse_media,
+    write_patched_file,
+)
+from tests.support.wwise_banks import build_bank
+from tests.support.wwise_packages import build_package
+
+pytestmark = pytest.mark.portable
+
+
+def _chunk(tag: bytes, data: bytes) -> bytes:
+    return tag + struct.pack("<I", len(data)) + data
+
+
+def _wem(tag: int = 0xFFFE, samples: tuple[int, ...] = tuple(range(1, 17))) -> bytes:
+    fmt = struct.pack("<HHIIHH", tag, 1, 8000, 16000, 2, 16) + bytes(8)
+    body = (
+        b"WAVE"
+        + _chunk(b"fmt ", fmt)
+        + _chunk(b"data", struct.pack(f"<{len(samples)}h", *samples))
+    )
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def _instruction(start: float = 0.00025) -> AudioInstruction:
+    return AudioInstruction(
+        SegmentKey("content", "segment"),
+        AudioStyle.SILENCE,
+        0.0,
+        "linear",
+        (
+            CensorSpan(
+                start,
+                max(start, 0.0005),
+                max(start, 0.0005) + 0.0005,
+                max(start, 0.0005) + 0.00075,
+            ),
+        ),
+    )
+
+
+def _setup(
+    tmp_path: Path,
+    files: dict[str, bytes],
+    target_path: str,
+    target_key: str | None = None,
+) -> tuple[dict[str, Path], WwiseIndex, CopyPlan]:
+    sources = {}
+    for name, data in files.items():
+        path = tmp_path / name
+        path.write_bytes(data)
+        sources[name] = path
+    index = index_wwise((name, path) for name, path in sources.items())
+    target = CopyTarget(
+        target_path, target_key, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+    return sources, index, plan_copies(index, {"target": target}, sources.__getitem__)
+
+
+def test_loose_target_and_bank_prefetch_are_both_patched(tmp_path: Path) -> None:
+    full = _wem()
+    prefix = full[:-8]
+    bank = build_bank([(7, prefix)])
+    sources, _index, plan = _setup(
+        tmp_path, {"target.wem": full, "copy.bnk": bank}, "target.wem"
+    )
+    assert plan.problems == {}
+    assert {name for name in plan.patches} == {"target.wem", "copy.bnk"}
+    for name, patches in plan.patches.items():
+        original = sources[name]
+        staged = tmp_path / f"staged-{name}"
+        write_patched_file(
+            original, staged, patches, sources.__getitem__, expected=None
+        )
+        patched = staged.read_bytes()
+        patch = patches[0]
+        with sources[patch.source].open("rb") as stream:
+            media = parse_media(stream, patch.source_offset, patch.source_size)
+        assert media is not None and media.data_offset is not None
+        assert (
+            patched[
+                patch.offset + media.data_offset + 8 : patch.offset
+                + media.data_offset
+                + 10
+            ]
+            == b"\0\0"
+        )
+
+
+def test_full_copy_in_bank_is_other_copy_unless_it_is_a_target(tmp_path: Path) -> None:
+    full = _wem()
+    bank = build_bank([(7, full)])
+    sources, _index, plan = _setup(
+        tmp_path, {"target.wem": full, "copy.bnk": bank}, "target.wem"
+    )
+    assert plan.problems["target"] == CopyProblem.OTHER_COPY
+    source = sources["copy.bnk"]
+    with source.open("rb") as stream:
+        listed = list_bank(stream, 0, len(bank))
+    target = CopyTarget(
+        "copy.bnk", listed.sounds[0].key, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+    loose = CopyTarget(
+        "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+    revised = plan_copies(
+        index_wwise((name, path) for name, path in sources.items()),
+        {"bank": target, "loose": loose},
+        sources.__getitem__,
+    )
+    assert revised.problems == {}
+    assert len(revised.patches["copy.bnk"]) == 1
+
+
+def test_unexplained_prefetch_is_other_copy(tmp_path: Path) -> None:
+    source = _wem()
+    unrelated = _wem(samples=tuple(range(20, 36)))
+    sources, _index, plan = _setup(
+        tmp_path,
+        {"target.wem": source, "prefetch.bnk": build_bank([(4, unrelated[:-8])])},
+        "target.wem",
+    )
+    assert plan.problems["target"] == CopyProblem.OTHER_COPY
+
+
+def test_prefetch_prefix_ambiguous_when_cut_intersects_it(tmp_path: Path) -> None:
+    first = _wem()
+    other = _wem(samples=(1, 2, 3, 4, *range(10, 22)))
+    parsed = parse_media(io.BytesIO(first), 0, len(first))
+    assert parsed is not None and parsed.data_offset is not None
+    prefix_size = parsed.data_offset + 8
+    bank = build_bank([(3, first[:prefix_size])])
+    sources = {}
+    for name, data in {
+        "target.wem": first,
+        "other.wem": other,
+        "copy.bnk": bank,
+    }.items():
+        sources[name] = tmp_path / name
+        sources[name].write_bytes(data)
+    index = index_wwise((name, path) for name, path in sources.items())
+    target = CopyTarget(
+        "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+    assert plan_copies(index, {"target": target}, sources.__getitem__).problems == {
+        "target": CopyProblem.OTHER_COPY
+    }
+
+
+def test_prefetch_prefix_before_cut_needs_no_prefetch_patch(tmp_path: Path) -> None:
+    first = _wem()
+    other = _wem(samples=(1, 2, 3, 4, *range(10, 22)))
+    media = parse_media(io.BytesIO(first), 0, len(first))
+    assert media is not None and media.data_offset is not None
+    bank = build_bank([(3, first[: media.data_offset + 8])])
+    sources = {}
+    for name, data in {
+        "target.wem": first,
+        "other.wem": other,
+        "copy.bnk": bank,
+    }.items():
+        sources[name] = tmp_path / name
+        sources[name].write_bytes(data)
+    index = index_wwise((name, path) for name, path in sources.items())
+    target = CopyTarget(
+        "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction(0.001)
+    )
+    plan = plan_copies(index, {"target": target}, sources.__getitem__)
+    assert plan.problems == {}
+    assert set(plan.patches) == {"target.wem"}
+
+
+def test_prefetch_failure_propagates_to_identical_twin(tmp_path: Path) -> None:
+    samples = tuple(range(1, 17))
+    first = _wem(tag=1, samples=samples)
+    twin = _wem(tag=0xFFFE, samples=samples)
+    different = _wem(tag=1, samples=(1, 2, 3, 4, *range(20, 32)))
+    parsed = parse_media(io.BytesIO(first), 0, len(first))
+    assert parsed is not None and parsed.data_offset is not None
+    prefetch = build_bank([(8, first[: parsed.data_offset + 8])])
+    sources = {}
+    for name, data in {
+        "first.wem": first,
+        "twin.wem": twin,
+        "different.wem": different,
+        "prefetch.bnk": prefetch,
+    }.items():
+        sources[name] = tmp_path / name
+        sources[name].write_bytes(data)
+    index = index_wwise((name, path) for name, path in sources.items())
+    target_a = CopyTarget(
+        "first.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+    target_b = CopyTarget(
+        "twin.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+    plan = plan_copies(
+        index, {"first": target_a, "twin": target_b}, sources.__getitem__
+    )
+    assert plan.problems == {
+        "first": CopyProblem.OTHER_COPY,
+        "twin": CopyProblem.OTHER_COPY,
+    }
+    assert plan.patches == {}
+
+
+def test_package_stream_and_nested_bank_prefetch_are_patched(tmp_path: Path) -> None:
+    full = _wem()
+    parsed = parse_media(io.BytesIO(full), 0, len(full))
+    assert parsed is not None and parsed.data_offset is not None
+    bank = build_bank([(17, full[: parsed.data_offset + 8])])
+    package = build_package(banks=[(21, 0, bank)], streams=[(22, 0, full)])
+    sources = {}
+    for name, data in {"target.wem": full, "copy.pck": package}.items():
+        sources[name] = tmp_path / name
+        sources[name].write_bytes(data)
+    index = index_wwise((name, path) for name, path in sources.items())
+    package_refs = [ref for ref in index.media if ref.path == "copy.pck"]
+    stream_ref = next(
+        ref
+        for ref in package_refs
+        if ref.key is not None and ref.key.startswith("stream:")
+    )
+    target_loose = CopyTarget(
+        "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+    )
+    target_stream = CopyTarget(
+        stream_ref.path,
+        stream_ref.key,
+        PCMFormat(8000, 1, "s16", 16),
+        _instruction(),
+    )
+    plan = plan_copies(
+        index,
+        {"loose": target_loose, "stream": target_stream},
+        sources.__getitem__,
+    )
+    assert plan.problems == {}
+    assert {patch.offset for patch in plan.patches["copy.pck"]} == {
+        ref.offset for ref in package_refs
+    }
+
+
+def test_unknown_candidates_and_unreadable_paths_are_unchecked(tmp_path: Path) -> None:
+    full = _wem()
+    zip_path = tmp_path / "archive.zip"
+    zip_path.write_bytes(b"not really a zip")
+    pck_path = tmp_path / "unknown.pck"
+    pck_path.write_bytes(b"mystery")
+    earc_path = tmp_path / "archive.earc"
+    earc_path.write_bytes(b"mystery")
+    pak_path = tmp_path / "archive.pak"
+    pak_path.write_bytes(b"mystery")
+    source = tmp_path / "target.wem"
+    source.write_bytes(full)
+    index = index_wwise(
+        (
+            ("target.wem", source),
+            ("archive.zip", zip_path),
+            ("unknown.pck", pck_path),
+            ("archive.earc", earc_path),
+            ("archive.pak", pak_path),
+        ),
+        unreadable=("missing.bnk",),
+    )
+    assert "archive.earc" in index.unchecked
+    assert "archive.pak" in index.unchecked
+    targets = {
+        "target": CopyTarget(
+            "target.wem", None, PCMFormat(8000, 1, "s16", 16), _instruction()
+        )
+    }
+    plan = plan_copies(index, targets, lambda name: tmp_path / name)
+    assert plan.problems == {"target": CopyProblem.UNCHECKED}
+
+
+def test_truncated_non_pcm_media_does_not_block_pcm_target(tmp_path: Path) -> None:
+    pcm = _wem()
+    vorbis = _wem(tag=0xFFFF)
+    sources, _index, plan = _setup(
+        tmp_path,
+        {"target.wem": pcm, "prefetch.bnk": build_bank([(5, vorbis[:-8])])},
+        "target.wem",
+    )
+    assert plan.problems == {}
+    assert set(plan.patches) == {"target.wem"}
+
+
+def test_wrong_frame_count_is_layout(tmp_path: Path) -> None:
+    path = tmp_path / "target.wem"
+    path.write_bytes(_wem())
+    index = index_wwise((("target.wem", path),))
+    target = CopyTarget(
+        "target.wem", None, PCMFormat(8000, 1, "s16", 15), _instruction()
+    )
+    assert plan_copies(index, {"target": target}, lambda _name: path).problems == {
+        "target": CopyProblem.LAYOUT
+    }

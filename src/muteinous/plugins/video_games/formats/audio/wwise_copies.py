@@ -1,0 +1,509 @@
+"""Index Wwise media and plan censorship across duplicate and prefetch copies."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, replace
+from enum import StrEnum
+from pathlib import Path
+from typing import BinaryIO
+
+from blake3 import blake3
+
+from muteinous.core.audio.pcm import PCMFormat
+from muteinous.core.filtering.audio_edits import AudioInstruction
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.containers import (
+    list_bank,
+    list_package,
+)
+from muteinous.plugins.video_games.formats.audio.supported import audio_formats
+from muteinous.plugins.video_games.formats.audio.wem import _matches_wem
+from muteinous.plugins.video_games.formats.audio.wwise_chain import (
+    _matches_chain,
+    list_wwise_chain,
+)
+from muteinous.plugins.video_games.formats.audio.wwise_writer import (
+    MediaPatch,
+    WwiseMedia,
+    censored_blocks,
+    parse_media,
+)
+from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
+
+_BLOCK = 64 * 1024
+_ARCHIVE_IDS = {
+    "zip",
+    "vpk",
+    "bif",
+    "p3a",
+    "fbq",
+    "pak",
+    "iostore",
+    "upk",
+    "unity",
+    "craf",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class MediaRef:
+    path: str
+    key: str | None
+    offset: int
+    size: int
+    media_id: int | None
+    media: WwiseMedia
+
+
+@dataclass(frozen=True, slots=True)
+class WwiseIndex:
+    media: tuple[MediaRef, ...]
+    unchecked: tuple[str, ...]
+
+
+def _check(cancelled: Callable[[], bool] | None) -> None:
+    if cancelled is not None and cancelled():
+        raise ReadCancelled("Wwise copy indexing cancelled")
+
+
+def _head(stream: BinaryIO, size: int, amount: int = 40) -> bytes:
+    stream.seek(0)
+    return stream.read(min(size, amount))
+
+
+def _archive_candidate(
+    stream: BinaryIO,
+    path: str,
+    size: int,
+    head: bytes,
+    formats: tuple[AudioFormat, ...],
+) -> bool:
+    suffix = Path(path).suffix.casefold()
+    for fmt in formats:
+        if fmt.id not in _ARCHIVE_IDS:
+            continue
+        if suffix in fmt.suffixes:
+            return True
+        sample = head[: fmt.head_size]
+        if fmt.matches_head(sample):
+            if fmt.confirms_head is None or fmt.confirms_head(stream, lambda: False):
+                return True
+        if fmt.matches_stream is not None and fmt.matches_stream(stream, head):
+            return True
+        if fmt.matches_tail is not None and fmt.tail_size:
+            stream.seek(max(0, size - fmt.tail_size))
+            if fmt.matches_tail(stream.read(fmt.tail_size)):
+                return True
+    return False
+
+
+def index_wwise(
+    files: Iterable[tuple[str, Path]],
+    *,
+    unreadable: Iterable[str] = (),
+    cancelled: Callable[[], bool] | None = None,
+) -> WwiseIndex:
+    refs: list[MediaRef] = []
+    unchecked = set(unreadable)
+    formats = audio_formats()
+    for path, source in files:
+        _check(cancelled)
+        try:
+            with source.open("rb") as stream:
+                stream.seek(0, 2)
+                size = stream.tell()
+                head = _head(stream, size)
+                suffix = Path(path).suffix.casefold()
+                if not size:
+                    continue
+                if head.startswith((b"BKHD", b"AKPK")):
+                    try:
+                        listing = (
+                            list_bank(stream, 0, size)
+                            if head.startswith(b"BKHD")
+                            else list_package(stream, size)
+                        )
+                        if listing.problems:
+                            unchecked.add(path)
+                            continue
+                        for sound in listing.sounds:
+                            _check(cancelled)
+                            amount = max(0, min(sound.size, size - sound.offset))
+                            media = parse_media(stream, sound.offset, amount)
+                            if media is not None:
+                                refs.append(
+                                    MediaRef(
+                                        path,
+                                        sound.key,
+                                        sound.offset,
+                                        amount,
+                                        int(sound.key.rsplit(":", 1)[-1])
+                                        if sound.key.rsplit(":", 1)[-1].isascii()
+                                        and sound.key.rsplit(":", 1)[-1].isdigit()
+                                        else None,
+                                        media,
+                                    )
+                                )
+                    except MalformedFormat, UnsupportedFormat:
+                        unchecked.add(path)
+                    continue
+                is_riff = (
+                    len(head) >= 12
+                    and head[:4] in (b"RIFF", b"RIFX")
+                    and head[8:12] in (b"WAVE", b"XWMA")
+                    and (_matches_wem(head) or suffix == ".wem")
+                )
+                if is_riff:
+                    if _matches_chain(stream, head):
+                        try:
+                            listing = list_wwise_chain(
+                                stream, size, cancelled=cancelled
+                            )
+                            for sound in listing.sounds:
+                                media = parse_media(stream, sound.offset, sound.size)
+                                if media is not None:
+                                    refs.append(
+                                        MediaRef(
+                                            path,
+                                            sound.key,
+                                            sound.offset,
+                                            sound.size,
+                                            None,
+                                            media,
+                                        )
+                                    )
+                        except MalformedFormat, UnsupportedFormat:
+                            unchecked.add(path)
+                    else:
+                        media = parse_media(stream, 0, size)
+                        if media is not None:
+                            stem = Path(path).stem
+                            media_id = (
+                                int(stem) if stem.isascii() and stem.isdigit() else None
+                            )
+                            refs.append(MediaRef(path, None, 0, size, media_id, media))
+                    continue
+                if suffix in {".wem", ".bnk", ".pck"}:
+                    unchecked.add(path)
+                elif _archive_candidate(stream, path, size, head, formats):
+                    unchecked.add(path)
+        except OSError:
+            unchecked.add(path)
+    return WwiseIndex(tuple(refs), tuple(sorted(unchecked)))
+
+
+class CopyProblem(StrEnum):
+    UNCHECKED = "unchecked"
+    OTHER_COPY = "other-copy"
+    LAYOUT = "layout"
+
+
+@dataclass(frozen=True, slots=True)
+class CopyTarget:
+    path: str
+    key: str | None
+    pcm: PCMFormat
+    instruction: AudioInstruction
+
+
+@dataclass(frozen=True, slots=True)
+class CopyPlan:
+    patches: Mapping[str, tuple[MediaPatch, ...]]
+    problems: Mapping[str, CopyProblem]
+
+
+def _digest(stream: BinaryIO, offset: int, amount: int) -> bytes:
+    hasher = blake3()
+    position = 0
+    while position < amount:
+        stream.seek(offset + position)
+        block = stream.read(min(_BLOCK, amount - position))
+        if not block:
+            raise OSError("short Wwise sample read")
+        hasher.update(block)
+        position += len(block)
+    return hasher.digest()
+
+
+def _prefix_equal(a: BinaryIO, ao: int, b: BinaryIO, bo: int, amount: int) -> bool:
+    position = 0
+    while position < amount:
+        count = min(_BLOCK, amount - position)
+        a.seek(ao + position)
+        b.seek(bo + position)
+        left, right = a.read(count), b.read(count)
+        if len(left) != count or left != right:
+            return False
+        position += count
+    return True
+
+
+def _render_digest(
+    stream: BinaryIO, ref: MediaRef, instruction: AudioInstruction, amount: int
+) -> bytes:
+    hasher = blake3()
+    remaining = amount
+    for block in censored_blocks(stream, ref.offset, ref.size, ref.media, instruction):
+        if not remaining:
+            break
+        piece = block[:remaining]
+        hasher.update(piece)
+        remaining -= len(piece)
+    if remaining:
+        raise OSError("short censored Wwise media")
+    return hasher.digest()
+
+
+def plan_copies(
+    index: WwiseIndex,
+    targets: Mapping[str, CopyTarget],
+    paths: Callable[[str], Path],
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> CopyPlan:
+    if index.unchecked:
+        return CopyPlan({}, {key: CopyProblem.UNCHECKED for key in targets})
+    problems: dict[str, CopyProblem] = {}
+    refs_by_location = {(ref.path, ref.key): ref for ref in index.media}
+    target_refs: dict[str, MediaRef] = {}
+    for target_id, target in targets.items():
+        _check(cancelled)
+        ref = refs_by_location.get((target.path, target.key))
+        if (
+            ref is None
+            or not ref.media.pcm16
+            or ref.media.channels != target.pcm.channels
+            or ref.media.rate != target.pcm.rate
+            or ref.media.data_size is None
+            or ref.media.data_size // (2 * target.pcm.channels) != target.pcm.frames
+        ):
+            problems[target_id] = CopyProblem.LAYOUT
+        else:
+            target_refs[target_id] = ref
+
+    identity: dict[str, tuple[int, int, int, bytes]] = {}
+    groups: dict[tuple[int, int, int, bytes], list[str]] = {}
+    for target_id, ref in target_refs.items():
+        _check(cancelled)
+        assert ref.media.channels is not None and ref.media.rate is not None
+        assert ref.media.data_size is not None and ref.media.data_offset is not None
+        with paths(ref.path).open("rb") as stream:
+            ident = (
+                ref.media.channels,
+                ref.media.rate,
+                ref.media.data_size,
+                _digest(
+                    stream, ref.offset + ref.media.data_offset, ref.media.data_size
+                ),
+            )
+        identity[target_id] = ident
+        groups.setdefault(ident, []).append(target_id)
+    instructions: dict[str, AudioInstruction] = {}
+    for ident, group in groups.items():
+        first = targets[group[0]].instruction
+        cuts = tuple(
+            sorted(
+                (
+                    cut
+                    for target_id in group
+                    for cut in targets[target_id].instruction.cuts
+                ),
+                key=lambda cut: (cut.start, cut.word_start, cut.word_end, cut.end),
+            )
+        )
+        instruction = replace(first, cuts=cuts)
+        for target_id in group:
+            instructions[target_id] = instruction
+        locations = {(target_refs[key].path, target_refs[key].key) for key in group}
+        for ref in index.media:
+            _check(cancelled)
+            if (
+                ref.media.complete
+                and ref.media.pcm16
+                and ref.media.channels == ident[0]
+                and ref.media.rate == ident[1]
+                and ref.media.data_size == ident[2]
+            ):
+                assert (
+                    ref.media.data_offset is not None
+                    and ref.media.data_size is not None
+                )
+                with paths(ref.path).open("rb") as stream:
+                    if (
+                        _digest(
+                            stream,
+                            ref.offset + ref.media.data_offset,
+                            ref.media.data_size,
+                        )
+                        == ident[3]
+                        and (ref.path, ref.key) not in locations
+                    ):
+                        for target_id in group:
+                            problems[target_id] = CopyProblem.OTHER_COPY
+    return _evaluate_prefetch(
+        index, targets, target_refs, identity, instructions, problems, paths, cancelled
+    )
+
+
+def _evaluate_prefetch(
+    index: WwiseIndex,
+    targets: Mapping[str, CopyTarget],
+    target_refs: Mapping[str, MediaRef],
+    identity: Mapping[str, tuple[int, int, int, bytes]],
+    instructions: Mapping[str, AudioInstruction],
+    problems: dict[str, CopyProblem],
+    paths: Callable[[str], Path],
+    cancelled: Callable[[], bool] | None,
+) -> CopyPlan:
+    prefetch_patches: dict[str, list[MediaPatch]] = {}
+    prefix_index: dict[bytes, list[MediaRef]] = {}
+    prefix_index_built = False
+    while True:
+        changed = False
+        prefetch_patches = {}
+        for pref in index.media:
+            _check(cancelled)
+            media = pref.media
+            if (
+                media.complete
+                or media.data_offset is None
+                or pref.size <= media.data_offset
+            ):
+                continue
+            amount = pref.size
+            concerned = [
+                key
+                for key, ref in target_refs.items()
+                if (media.format_tag, media.channels, media.rate)
+                == (ref.media.format_tag, ref.media.channels, ref.media.rate)
+                or (pref.media_id is not None and pref.media_id == ref.media_id)
+            ]
+            if not concerned:
+                continue
+            if not prefix_index_built:
+                for full in index.media:
+                    _check(cancelled)
+                    if full.media.complete:
+                        with paths(full.path).open("rb") as stream:
+                            stream.seek(full.offset)
+                            prefix_index.setdefault(stream.read(16), []).append(full)
+                prefix_index_built = True
+            with paths(pref.path).open("rb") as stream:
+                stream.seek(pref.offset)
+                prefix = stream.read(16)
+            candidates = []
+            for full in prefix_index.get(prefix, []):
+                _check(cancelled)
+                if full.size >= amount:
+                    candidates.append(full)
+            explanations: list[tuple[MediaRef, str | None]] = []
+            with paths(pref.path).open("rb") as pstream:
+                for full in candidates:
+                    with paths(full.path).open("rb") as qstream:
+                        if _prefix_equal(
+                            pstream, pref.offset, qstream, full.offset, amount
+                        ):
+                            key = next(
+                                (
+                                    k
+                                    for k, r in target_refs.items()
+                                    if r == full and k not in problems
+                                ),
+                                None,
+                            )
+                            explanations.append((full, key))
+            if not explanations:
+                for key in concerned:
+                    if key not in problems:
+                        problems[key] = CopyProblem.OTHER_COPY
+                        changed = True
+                continue
+            active = [
+                (ref, key)
+                for ref, key in explanations
+                if key is not None and key not in problems
+            ]
+            if not active:
+                continue
+            rendered: set[bytes] = set()
+            for ref, key in explanations:
+                with paths(pref.path if key is None else ref.path).open("rb") as stream:
+                    rendered.add(
+                        _render_digest(stream, ref, instructions[key], amount)
+                        if key is not None
+                        else _digest(stream, pref.offset, amount)
+                    )
+            if len(rendered) != 1:
+                for _, key in active:
+                    if key is not None and key not in problems:
+                        problems[key] = CopyProblem.OTHER_COPY
+                        changed = True
+            else:
+                with paths(pref.path).open("rb") as own_stream:
+                    own = _digest(own_stream, pref.offset, amount)
+                if next(iter(rendered)) != own:
+                    ref, key = active[0]
+                    if key is not None:
+                        prefetch_patches.setdefault(pref.path, []).append(
+                            MediaPatch(
+                                pref.offset,
+                                pref.size,
+                                ref.path,
+                                ref.offset,
+                                ref.size,
+                                instructions[key],
+                            )
+                        )
+        for group in _target_groups(target_refs, identity):
+            if any(key in problems for key in group):
+                for key in group:
+                    if key not in problems:
+                        problems[key] = CopyProblem.OTHER_COPY
+                        changed = True
+        if not changed:
+            break
+    result: dict[str, list[MediaPatch]] = {}
+    for key, ref in target_refs.items():
+        if key not in problems:
+            result.setdefault(ref.path, []).append(
+                MediaPatch(
+                    ref.offset,
+                    ref.size,
+                    ref.path,
+                    ref.offset,
+                    ref.size,
+                    instructions[key],
+                )
+            )
+    for path, items in prefetch_patches.items():
+        result.setdefault(path, []).extend(items)
+    normalized: dict[str, tuple[MediaPatch, ...]] = {}
+    for path, items in result.items():
+        unique = {
+            (
+                p.offset,
+                p.length,
+                p.source,
+                p.source_offset,
+                p.source_size,
+                p.instruction,
+            ): p
+            for p in items
+        }
+        normalized[path] = tuple(sorted(unique.values(), key=lambda p: p.offset))
+    return CopyPlan(normalized, problems)
+
+
+def _target_groups(
+    target_refs: Mapping[str, MediaRef],
+    identity: Mapping[str, tuple[int, int, int, bytes]],
+) -> tuple[tuple[str, ...], ...]:
+    groups: dict[tuple[int, int, int, bytes], list[str]] = {}
+    for key in target_refs:
+        groups.setdefault(identity[key], []).append(key)
+    return tuple(tuple(group) for group in groups.values())
