@@ -58,7 +58,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D57 | Initial / as applicable | No implementation evidence | — | — |
+| D57 | Initial / as applicable | In progress | [#454](https://github.com/heaje/muteinous/issues/454) | The #454 scope listing in [prepare](../../src/muteinous/workflow/prepare.py) returns language warnings that do not block: unverified coverage (`LANGUAGE_UNVERIFIED`) and lines left out by language rules (`LEFT_BY_LANGUAGE`), with unreadable files listed separately. [Tests](../../tests/integration/workflow/test_prepare.py) check that unverified language is a warning rather than a block, and that unsupported language without an audio plan is warned. The prepared result carries these warnings, but there is no install-time presentation, final wording or UI, and no real language data is verified. Stale language assessments still block (D60), and failed required edits still block (D24). |
 
 ## D58
 
@@ -82,7 +82,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D60 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248) | 2026-12-28 #248: `stale_reasons` exposes effective-language and edit-outcome rejection reasons ([reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)). Synthetic contract tests only; no prepared installation output or rejection service exists. |
+| D60 | Initial / as applicable | In progress | [#248](https://github.com/heaje/muteinous/issues/248); [#454](https://github.com/heaje/muteinous/issues/454) | 2026-12-28 #248: `stale_reasons` exposes effective-language and edit-outcome rejection reasons ([reevaluation.py](../../src/muteinous/core/filtering/reevaluation.py), [test_reevaluation.py](../../tests/unit/core/filtering/test_reevaluation.py)). 2026-12-30 (#454): `GameSession.prepare` produces prepared output and refuses a stale review (`STALE`) before writing; `check_prepared` reports the language reason after preparation, and `compare_current` reports it for a changed language assessment ([test_prepare.py](../../tests/integration/workflow/test_prepare.py)). The prepare-level refusal is tested for the audio reason, not the language reason. Synthetic only; no command or UI, and `Installer.apply` does not check freshness itself. |
 
 ## D61
 
@@ -90,7 +90,7 @@
 
 | Decision | Phase | Implementation status | Issue / PR evidence | Verification evidence |
 | --- | --- | --- | --- | --- |
-| D61 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148); [#248](https://github.com/heaje/muteinous/issues/248) | An outcome fingerprint is computed per assessment; it is not yet persisted or compared with prepared or installed outputs. 2026-12-28 #248 adds an effective fingerprint for skipped segments and persists it in the separate edit-basis record ([outcome.py](../../src/muteinous/core/filtering/language/outcome.py), [edit_basis_payloads.py](../../src/muteinous/infrastructure/storage/edit_basis_payloads.py), [test_edit_basis_persistence.py](../../tests/integration/test_edit_basis_persistence.py)); this supersedes the persistence gap only, not prepared/installed-output comparison. Synthetic tests only; no M4 installation-manifest record, prepared-output integration or installed-output comparison is implemented or verified. |
+| D61 | Initial / as applicable | In progress | [#96](https://github.com/heaje/muteinous/issues/96) / [PR #148](https://github.com/heaje/muteinous/pull/148); [#248](https://github.com/heaje/muteinous/issues/248); [#454](https://github.com/heaje/muteinous/issues/454) | An outcome fingerprint is computed per assessment. 2026-12-30 (#454): the language-outcome fingerprint is carried in the edit basis, compared for prepared output (`stale_reasons`, see D60), and written to each installation manifest with `language_rules` from the plan basis ([installer](../../src/muteinous/infrastructure/installation/installer.py)); manifest tests cover only the schema. No installed-output check reads it back, and outdated marking is not implemented (#386). 2026-12-28 #248 adds an effective fingerprint for skipped segments and persists it in the separate edit-basis record ([outcome.py](../../src/muteinous/core/filtering/language/outcome.py), [edit_basis_payloads.py](../../src/muteinous/infrastructure/storage/edit_basis_payloads.py), [test_edit_basis_persistence.py](../../tests/integration/test_edit_basis_persistence.py)); this supersedes the persistence gap only, not prepared/installed-output comparison. Synthetic tests only; installed-output comparison is not implemented or verified; the manifest write and prepared-output comparison are synthetic only. |
 
 ## D62
 
