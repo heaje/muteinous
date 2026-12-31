@@ -89,6 +89,7 @@ def _setup(
         "speech_analysis_signature",
         lambda *_args, **_kwargs: pipe.signature,
     )
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     factory = cast(
         Callable[[Path, pytest.MonkeyPatch], object],
         getattr(diagnose_helpers.installed_fake_judge, "__wrapped__"),
@@ -194,6 +195,45 @@ def test_apply_and_restore_require_terminal(
     assert "interactive terminal" in capsys.readouterr().out
     assert cli.main(_args("restore", folder, tmp_path)) == 2
     assert "interactive terminal" in capsys.readouterr().out
+
+
+def test_plan_and_apply_explain_unsupported_saved_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = tmp_path / "g"
+    folder.mkdir()
+    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: False)
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    expected = "This system does not save results, so plan and apply cannot work here."
+    assert cli.main(_args("plan", folder, tmp_path)) == 1
+    assert expected in capsys.readouterr().out
+    assert cli.main(_args("apply", folder, tmp_path)) == 1
+    output = capsys.readouterr().out
+    assert expected in output
+    assert "Windows with a local NTFS app folder" in output
+
+
+def test_plan_and_verify_interruption_are_plain_and_exit_130(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder, _, _ = _setup(tmp_path, monkeypatch)
+
+    def interrupted_review(_session: GameSession) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(GameSession, "review", interrupted_review)
+    assert cli.main(_args("plan", folder, tmp_path)) == 130
+    assert capsys.readouterr().out.strip() == "Interrupted."
+
+    monkeypatch.setattr(
+        cli,
+        "Installer",
+        lambda _app: SimpleNamespace(
+            verify=lambda _folder: (_ for _ in ()).throw(KeyboardInterrupt)
+        ),
+    )
+    assert cli.main(_args("verify", folder, tmp_path)) == 130
+    assert capsys.readouterr().out.strip() == "Interrupted."
 
 
 def test_declining_apply_does_not_change_game(

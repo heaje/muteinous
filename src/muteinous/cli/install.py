@@ -462,6 +462,12 @@ def _plan_or_apply(
             session = service.open(folder)
             review = session.review()
             if review is None:
+                if not service.durable:
+                    print(
+                        "This system does not save results, so plan and apply cannot work here. "
+                        "Use Windows with a local NTFS app folder."
+                    )
+                    return 1
                 print(
                     f"No saved results. Run python -m muteinous.cli.diagnose {_quoted(folder)} first."
                 )
@@ -563,8 +569,11 @@ def _plan_or_apply(
                 )
                 return 0
     except KeyboardInterrupt:
-        print("Apply interrupted.")
-        _report_recovery_state(installer, folder)
+        if args.action == "apply":
+            print("Apply interrupted.")
+            _report_recovery_state(installer, folder)
+        else:
+            print("Interrupted.")
         return 130
     except SettingsRefused as error:
         print(f"Refused settings: {', '.join(error.reasons)}")
@@ -622,10 +631,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.action == "verify":
         try:
             status = installer.verify(folder)
+            return _verify(status, folder, installer, app, models, tools)
+        except KeyboardInterrupt:
+            print("Interrupted.")
+            return 130
         except (InstallationError, InstallBlocked) as error:
             print(f"Cannot verify installation: {error}")
             return 1
-        return _verify(status, folder, installer, app, models, tools)
     if args.action == "restore":
         if not sys.stdin.isatty():
             print("Restore needs an interactive terminal.")
