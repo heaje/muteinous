@@ -57,8 +57,9 @@ anything; the plan is applied with `Installer.apply`.
 
 - Scope: `scope_of(review, exclude)` lists the lines that would change, the
   lines that block, and warnings. A line blocks when it has not been analyzed,
-  is unaligned or undecided, or is not a loose, uncompressed PCM WAV. Any blocking line
-  refuses preparation (`LINES_BLOCKED`) until it is resolved or left out.
+  is unaligned or undecided, or would change and is not a loose, uncompressed
+  PCM WAV. Any blocking line refuses preparation (`LINES_BLOCKED`) until it is
+  resolved or left out.
   Language that is unverified, or that language rules leave out, is a warning
   and does not block.
 - Leaving lines out: pass their segment IDs as `exclude` before preparing. An
@@ -68,14 +69,18 @@ anything; the plan is applied with `Installer.apply`.
   game that changed (`GAME_CHANGED`), an installation that must be restored
   first (`RESTORE_FIRST`), not enough free space (`NOT_ENOUGH_SPACE`), and a line
   that could not be written (`LINE_FAILED`, with the line and a `LineFailure`
-  cause). Nothing is written until every check has passed. Cancellation raises
+  cause). Nothing is staged until the review has been checked against the
+  current settings, scan and game. Preparation never changes the game files; if
+  a line fails, the staged work is removed. Cancellation raises
   `WorkflowCancelled`.
 - Staged files: a successful call returns a `PreparedInstall`. Its staged files
   live under the application data folder until it is closed (`close()` or a
   `with` block). Abandoned staging is removed by the next preparation.
 - Before Apply: call `session.check_prepared(prepared)` immediately before
   `Installer.apply`. An empty tuple means the plan is still current; otherwise it
-  returns the stale reasons or a `PrepareRefusal`.
+  returns the stale reasons or a `PrepareRefusal`. `check_prepared` compares game
+  files by size and modification time; `Installer.apply` additionally verifies
+  the content of every file the plan replaces.
 
 Limits: only loose, uncompressed PCM WAV files and silence censorship are
 prepared. There is no command or user interface for this step yet.

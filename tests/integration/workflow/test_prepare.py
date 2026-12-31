@@ -1,5 +1,6 @@
 """Pure preparation-scope contract checks."""
 
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Callable, NoReturn, cast
@@ -29,6 +30,7 @@ from muteinous.core.scan import ScanResult
 from muteinous.core.speech.stages import Cancelled, Recognition, Samples
 from muteinous.infrastructure.inference.context_judge import JudgeAdapter
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
+from muteinous.infrastructure.installation import InstallationError
 from muteinous.infrastructure.persistence.censorship_settings import (
     set_content_settings,
 )
@@ -57,7 +59,7 @@ from muteinous.workflow.service import (
     WorkflowService,
 )
 from tests.integration.cli import test_diagnose as shared
-from tests.integration.installation.helpers import make_installer, make_plan
+from tests.integration.installation.helpers import make_installer, make_plan, snapshot
 from tests.integration.workflow import test_service as helpers
 from tests.support.scanning import write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
@@ -655,6 +657,33 @@ def test_game_change_after_prepare_is_reported_by_check(
             assert session.check_prepared(prepared) == PrepareRefusal(
                 RefusalKind.GAME_CHANGED
             )
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+def test_same_size_game_change_with_kept_times_is_refused_by_apply(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review = _review(tmp_path, monkeypatch)
+    try:
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            target = session.folder / "synthetic.wav"
+            info = target.stat()
+            changed = bytearray(target.read_bytes())
+            changed[-1] ^= 0xFF
+            target.write_bytes(bytes(changed))
+            os.utime(target, ns=(info.st_atime_ns, info.st_mtime_ns))
+            assert target.stat().st_size == info.st_size
+            assert target.stat().st_mtime_ns == info.st_mtime_ns
+            expected = snapshot(session.folder)
+            with pytest.raises(InstallationError, match="changed since scan"):
+                make_installer(service.app_root).apply(session.folder, prepared.plan)
+            assert snapshot(session.folder) == expected
+            assert target.read_bytes() == bytes(changed)
         finally:
             prepared.close()
     finally:
