@@ -4,6 +4,7 @@ import errno
 import importlib
 import os
 import stat
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, cast
@@ -18,9 +19,29 @@ from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.storage._filesystem import InsufficientSpace
 from muteinous.models.source import SourceFingerprint
 
-from .helpers import copy_game, make_plan, snapshot
+from .helpers import copy_game, make_installer, make_plan, snapshot
 
 pytestmark = pytest.mark.portable
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="requires the real Windows system")
+def test_default_windows_system_applies_and_restores_synthetic_game(
+    tmp_path: Path,
+) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    plan = make_plan(game, tmp_path / "stage")
+    installer = Installer(tmp_path / "app")
+
+    applied = installer.apply(game, plan)
+
+    assert applied.state.value == "INSTALLED"
+    assert applied.warnings == ()
+    restored = installer.restore(game)
+    assert restored.complete
+    assert restored.status.state.value == "RESTORED"
+    assert (game / "audio" / "original.bin").read_bytes() == b"verified original bytes"
+    assert not (game / "mods" / "new" / "new-mod.bin").exists()
 
 
 def test_apply_verify_replaces_adds_and_saves_originals(tmp_path: Path) -> None:
@@ -31,7 +52,7 @@ def test_apply_verify_replaces_adds_and_saves_originals(tmp_path: Path) -> None:
     plan = make_plan(game, staging)
     original = game / "audio" / "original.bin"
     original_bytes = original.read_bytes()
-    installer = Installer(app)
+    installer = make_installer(app)
 
     applied = installer.apply(game, plan)
 
@@ -62,7 +83,7 @@ def test_apply_refuses_changed_original_before_writing(tmp_path: Path) -> None:
     target.write_bytes(b"third party update")
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="changed since scan"):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
     assert before != expected
 
@@ -87,7 +108,7 @@ def test_destination_mutation_is_detected_without_overwrite(
     monkeypatch.setattr(Installer, "_stage_game_temporaries", change_before_commit)
 
     with pytest.raises(InstallationError):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert target.read_bytes() == b"changed while awaiting commit"
 
 
@@ -113,7 +134,7 @@ def test_case_mismatch_after_validation_is_refused_before_replacement(
     monkeypatch.setattr(Installer, "_stage_game_temporaries", rename_before_commit)
 
     with pytest.raises(InstallationError, match="Case-mismatched destination"):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert (target.parent / "Original.bin").read_bytes() == b"verified original bytes"
 
 
@@ -147,7 +168,7 @@ def test_junction_swapped_after_validation_is_not_used_for_replace(
     monkeypatch.setattr(Installer, "_stage_game_temporaries", swap_before_commit)
 
     with pytest.raises(InstallationError):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert external.read_bytes() == b"outside data"
     assert (
         game / "audio-saved" / "original.bin"
@@ -163,7 +184,7 @@ def test_preexisting_add_destination_is_refused(tmp_path: Path) -> None:
     target.write_bytes(b"third-party data")
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="already exists"):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -184,7 +205,7 @@ def test_preflight_lack_of_space_refuses_without_game_changes(
         lambda requirements: (_ for _ in ()).throw(InsufficientSpace("full")),
     )
     with pytest.raises(InsufficientSpace):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -209,7 +230,7 @@ def test_enospc_while_saving_original_leaves_game_unchanged(
 
     monkeypatch.setattr(installer_module, "copy_verified", fail_copy)
     with pytest.raises(InsufficientSpace):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -240,7 +261,7 @@ def test_enospc_copying_to_game_leaves_game_unchanged(
         )
 
     monkeypatch.setattr(installer_module, "copy_verified", fail_game_copy)
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     with pytest.raises(InsufficientSpace):
         installer.apply(game, plan)
     assert snapshot(game) == expected
@@ -257,7 +278,7 @@ def test_readonly_destination_is_refused(tmp_path: Path) -> None:
     target.chmod(0o444)
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="read-only"):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -278,7 +299,7 @@ def test_permission_error_message_is_actionable(
 
     monkeypatch.setattr(Path, "open", fail_target)
     with pytest.raises(InstallationError, match="administrator rights or is in use"):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -290,7 +311,7 @@ def test_experimental_requires_approval(tmp_path: Path) -> None:
     from muteinous.infrastructure.installation.errors import ConfirmationRequired
 
     with pytest.raises(ConfirmationRequired):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -315,7 +336,7 @@ def test_apply_while_installed_is_refused(tmp_path: Path) -> None:
     game.mkdir()
     app = tmp_path / "app"
     plan = make_plan(game, tmp_path / "stage")
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(game, plan)
     expected = snapshot(game)
     next_plan = make_plan(game, tmp_path / "stage2")
@@ -350,7 +371,7 @@ def test_copied_or_moved_installed_folder_is_refused(
     first = tmp_path / "first-game"
     first.mkdir()
     first_plan = make_plan(first, tmp_path / "stage", add=False)
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(first, first_plan)
 
     copied = tmp_path / "copied-game"
@@ -385,7 +406,7 @@ def test_corrupt_manifest_is_refused(tmp_path: Path) -> None:
     game = tmp_path / "game"
     game.mkdir()
     app = tmp_path / "app"
-    installer = Installer(app)
+    installer = make_installer(app)
     key = installer._key(game.resolve())
     folder = app / "installations" / key
     folder.mkdir(parents=True)
@@ -410,7 +431,7 @@ def test_lock_held_refuses_apply(tmp_path: Path) -> None:
     with lock_path.open("r+b") as stream:
         lock_exclusive(stream)
         with pytest.raises(InstallationError, match="Another installation"):
-            Installer(app).apply(game, plan)
+            make_installer(app).apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -430,7 +451,7 @@ def test_unsupported_volume_is_refused(
     from muteinous.infrastructure.installation.results import BlockKind
 
     with pytest.raises(InstallBlocked) as error:
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert error.value.report.blocks[0].kind is BlockKind.UNSUPPORTED_DRIVE
     assert snapshot(game) == expected
 
@@ -443,7 +464,7 @@ def test_app_root_inside_game_is_refused(tmp_path: Path) -> None:
     plan = make_plan(game, tmp_path / "stage")
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="must be separate"):
-        Installer(app).apply(game, plan)
+        make_installer(app).apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -471,7 +492,7 @@ def test_staged_file_inside_game_is_refused(tmp_path: Path) -> None:
     )
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="inside the game folder"):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected
 
 
@@ -518,5 +539,5 @@ def test_staged_link_is_refused(
     )
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="ordinary unlinked"):
-        Installer(tmp_path / "app").apply(game, plan)
+        make_installer(tmp_path / "app").apply(game, plan)
     assert snapshot(game) == expected

@@ -18,7 +18,7 @@ from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.storage._filesystem import canonical_json
 from muteinous.models.source import SourceFingerprint
 
-from .helpers import make_plan, snapshot
+from .helpers import make_installer, make_plan, snapshot
 
 pytestmark = pytest.mark.portable
 
@@ -49,7 +49,7 @@ def test_restore_round_trip_reapply_preserves_original_once_and_history(
     )
     before = snapshot(game)
     app = tmp_path / "app"
-    installer = Installer(app)
+    installer = make_installer(app)
 
     installer.apply(game, plan)
     report = installer.restore(game)
@@ -76,7 +76,7 @@ def test_restore_blocks_third_party_change_without_modifying_tree(
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage")
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     target = game / "audio" / "original.bin"
     if change == "changed":
@@ -102,7 +102,7 @@ def test_leave_changed_files_restores_others_and_reports_left_unchanged(
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage")
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     before = snapshot(game)
     installer.apply(game, plan)
     target = game / "audio" / "original.bin"
@@ -126,7 +126,7 @@ def test_missing_or_corrupt_original_blocks_then_repaired_restore_completes(
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage", add=False)
     original_bytes = (game / "audio" / "original.bin").read_bytes()
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     folder = app_folder(installer, tmp_path / "app", game)
     manifest = load_manifest(folder / "manifest.json")
@@ -154,7 +154,7 @@ def test_changed_add_is_left_alone_when_other_files_restore(tmp_path: Path) -> N
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage")
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     added = game / "mods" / "new" / "new-mod.bin"
     added.write_bytes(b"third-party replacement")
@@ -170,7 +170,7 @@ def test_game_update_is_never_overwritten_with_saved_original(tmp_path: Path) ->
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage", add=False)
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     target = game / "audio" / "original.bin"
     target.write_bytes(b"game update")
@@ -191,7 +191,7 @@ def test_restore_recovers_applying_manifest_after_interrupted_apply(
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage")
     before = snapshot(game)
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
 
     def interrupted(*args: object, **kwargs: object) -> None:
         raise RuntimeError("interrupted before game writes")
@@ -217,7 +217,7 @@ def test_leftover_owned_temp_is_removed_before_classification(tmp_path: Path) ->
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage")
     before = snapshot(game)
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     manifest = load_manifest(
         app_folder(installer, tmp_path / "app", game) / "manifest.json"
@@ -240,7 +240,7 @@ def test_running_game_blocks_restore_before_manifest_or_game_change(
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage", add=False)
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     before = snapshot(game)
 
@@ -264,7 +264,7 @@ def test_readonly_destination_is_refused_without_game_changes(tmp_path: Path) ->
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage", add=False)
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     target = game / "audio" / "original.bin"
     target.chmod(0o444)
@@ -285,7 +285,7 @@ def test_tampered_manifest_destination_is_refused(tmp_path: Path) -> None:
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage")
     app = tmp_path / "app"
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(game, plan)
     manifest_path = app_folder(installer, app, game) / "manifest.json"
     data = json.loads(manifest_path.read_bytes())
@@ -303,7 +303,7 @@ def test_restore_when_nothing_is_installed_does_not_change_tree(tmp_path: Path) 
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage", add=False)
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     installer.restore(game)
     before = snapshot(game)
@@ -322,7 +322,7 @@ def test_unreadable_installed_file_refuses_restore_without_forgetting_manifest(
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage", add=False)
     app = tmp_path / "app"
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(game, plan)
     target = game / "audio" / "original.bin"
     before = snapshot(game)
@@ -349,7 +349,7 @@ def test_recorded_directory_changed_to_file_is_skipped(tmp_path: Path) -> None:
     game = tmp_path / "game"
     game.mkdir()
     plan = make_plan(game, tmp_path / "stage")
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, plan)
     (game / "mods" / "new" / "new-mod.bin").unlink()
     (game / "mods" / "new").rmdir()
@@ -367,7 +367,7 @@ def test_blocked_restore_after_owned_temp_cleanup_has_no_recovery_suffix(
     game = tmp_path / "game"
     game.mkdir()
     app = tmp_path / "app"
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(game, make_plan(game, tmp_path / "stage", add=False))
     manifest = load_manifest(app_folder(installer, app, game) / "manifest.json")
     assert manifest is not None
@@ -392,7 +392,7 @@ def test_restore_refuses_while_installation_lock_is_held(tmp_path: Path) -> None
     game = tmp_path / "game"
     game.mkdir()
     app = tmp_path / "app"
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(game, make_plan(game, tmp_path / "stage"))
     before = snapshot(game)
     lock_path = app / "installations" / "lock"
@@ -411,7 +411,7 @@ def test_restore_refuses_unsupported_volume_without_game_changes(
     paths = importlib.import_module("muteinous.infrastructure.installation.paths")
     game = tmp_path / "game"
     game.mkdir()
-    installer = Installer(tmp_path / "app")
+    installer = make_installer(tmp_path / "app")
     installer.apply(game, make_plan(game, tmp_path / "stage"))
     before = snapshot(game)
     monkeypatch.setattr(paths, "volume_problem", lambda path: "unsupported volume")

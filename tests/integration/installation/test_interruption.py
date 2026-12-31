@@ -10,7 +10,6 @@ from muteinous.core.filtering.settings import AudioSettings
 from muteinous.infrastructure.installation import (
     FileState,
     InstallationState,
-    Installer,
 )
 from muteinous.infrastructure.installation import files as installation_files
 from muteinous.infrastructure.installation.manifest import load_manifest
@@ -20,7 +19,7 @@ from muteinous.infrastructure.platform import durable_files
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.models.source import SourceAssetId, SourceFingerprint
 
-from .helpers import snapshot
+from .helpers import make_installer, snapshot
 
 pytestmark = pytest.mark.portable
 
@@ -169,7 +168,7 @@ def test_apply_crash_points_recover_to_original_tree(
         game, app, plan, start = fixture_tree(tmp_path / str(number))
         injector = CrashAt(number)
         crash_injector(monkeypatch, injector)
-        installer = Installer(app)
+        installer = make_installer(app)
         try:
             installer.apply(game, plan)
         except Crash:
@@ -196,7 +195,7 @@ def test_apply_crash_points_recover_to_original_tree(
                     assert (
                         target.exists() and fingerprint_file(target) == record.original
                     ) or (saved.exists() and fingerprint_file(saved) == record.original)
-            Installer(app).restore(game, leave_changed_files=True)
+            make_installer(app).restore(game, leave_changed_files=True)
         assert snapshot(game) == start
         assert_no_owned_temporaries(game)
     assert completed_at is not None
@@ -211,7 +210,7 @@ def test_restore_crash_points_and_retries_recover(
     for number in range(1, 400):
         monkeypatch.undo()
         game, app, plan, start = fixture_tree(tmp_path / str(number))
-        installer = Installer(app)
+        installer = make_installer(app)
         installer.apply(game, plan)
         injector = CrashAt(number)
         crash_injector(monkeypatch, injector)
@@ -224,7 +223,7 @@ def test_restore_crash_points_and_retries_recover(
             points = injector.count
             break
         monkeypatch.undo()
-        Installer(app).restore(game, leave_changed_files=True)
+        make_installer(app).restore(game, leave_changed_files=True)
         assert snapshot(game) == start
         assert_no_owned_temporaries(game)
     assert completed_at is not None
@@ -239,7 +238,7 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
     for number in range(1, 400):
         monkeypatch.undo()
         game, app, plan, start = fixture_tree(tmp_path / str(number))
-        installer = Installer(app)
+        installer = make_installer(app)
         from muteinous.infrastructure.platform import durable_files
 
         def crash_on_new_file(source: Path, destination: Path) -> None:
@@ -249,7 +248,7 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
 
         with pytest.raises(Crash):
             installer.apply(game, plan)
-        status = Installer(app).verify(game)
+        status = make_installer(app).verify(game)
         assert [item.state for item in status.files] == [
             FileState.INSTALLED,
             FileState.INSTALLED,
@@ -268,7 +267,7 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
         injector = CrashAt(number)
         crash_injector(monkeypatch, injector)
         try:
-            Installer(app).restore(game, leave_changed_files=True)
+            make_installer(app).restore(game, leave_changed_files=True)
         except Crash:
             points = max(points, injector.count)
         else:
@@ -276,7 +275,7 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
             points = injector.count
             break
         monkeypatch.undo()
-        Installer(app).restore(game, leave_changed_files=True)
+        make_installer(app).restore(game, leave_changed_files=True)
         assert snapshot(game) == start
         assert_no_owned_temporaries(game)
     assert completed_at is not None
@@ -285,7 +284,7 @@ def test_apply_then_interrupted_restore_then_retry_recovers(
 
 def test_linked_temporary_and_destination_is_recovered(tmp_path: Path) -> None:
     game, app, plan, start = fixture_tree(tmp_path)
-    installer = Installer(app)
+    installer = make_installer(app)
     installer.apply(game, plan)
     manifest = load_manifest(
         app / "installations" / installer._key(game.resolve()) / "manifest.json"
