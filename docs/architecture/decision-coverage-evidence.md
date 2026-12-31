@@ -1004,7 +1004,9 @@ Saved results, saved originals, and the installation manifest now share a
 platform-specific local-volume rule. Synthetic tests in
 [platform unit tests](../../tests/unit/infrastructure/platform/) cover the
 volume checks; portability CI exercises the Linux ext4 and macOS APFS hosted
-runners. macOS installer file and folder flushes fail rather than falling back
+runners. The Linux portability job remounts the hosted runner's root with
+barriers on, because the runner image turns them off and the check refuses
+that. macOS installer file and folder flushes fail rather than falling back
 to weaker flushes, and the app folder's parent is flushed. Portability CI
 results are recorded on the PR.
 

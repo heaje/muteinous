@@ -68,9 +68,11 @@ task setup
 task check
 ~~~
 
-On Linux, tests need their temporary folder on ext4. Some distributions,
-including Ubuntu 26.04, put `/tmp` on tmpfs; set `TMPDIR` to a folder on ext4
-before running tests in that case.
+On Linux, tests need their temporary folder on ext4 with write barriers on (the
+ext4 default). Some distributions, including Ubuntu 26.04, put `/tmp` on tmpfs;
+set `TMPDIR` to a folder on ext4 before running tests in that case. GitHub's
+hosted Ubuntu runners turn barriers off, so the Linux portability job turns
+them back on.
 
 The [Taskfile](../Taskfile.yml) explicitly installs the managed Python patch pinned in [`.python-version`](../.python-version), synchronizes the committed [universal lock](../uv.lock), and installs the editable package using the locked build dependencies. Use only the 3.14 minor series; the verified Windows patch is 3.14.11. Update the patch pin deliberately after verifying a newer compatible patch. Routine tasks use the repository-local .venv interpreter directly, never activate a shell, and never install dependencies. Routine checks refuse a missing, incorrect-patch or unsynchronized environment without installing anything; run setup again after switching branches or updating dependencies. For intentional dependency changes, update the constraints in [pyproject.toml](../pyproject.toml), run `uv lock`, review the lock diff and run setup and checks. Do not regenerate the lock as part of routine CI.
 
