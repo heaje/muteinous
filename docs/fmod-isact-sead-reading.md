@@ -91,7 +91,10 @@ Synthetic tests use a stand-in decoder and do not show that real media decodes.
 
 A `.sab` or `.mab` file that does not begin with `sabf` or `mabf` is not read as
 a SEAD bank and is reported as unsupported ("not a SEAD bank"). The suffix alone
-does not make a file SEAD.
+does not make a file SEAD. A file with either suffix that matches the observed
+`YS7_SAI` table layout below is recorded as a quiet skipped note instead; it
+remains uninspected.
+This exception is described in the [#384 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-30-quiet-skipped-notes-for-ys7_sai-tables-384).
 
 Big-endian SEAD banks are refused: this reader reads the SEAD bank structure as
 little-endian only, so its encryption check cannot inspect them. The pinned
@@ -124,14 +127,15 @@ A read-only check on the same PC (2026-12-30,
 [issue #384](https://github.com/heaje/muteinous/issues/384)) looked at the 958
 `.sab` files that are not SEAD banks (699 distinct contents, from four installed
 games, all in text folders). Their structure and readable fields show tables of
-character behaviour ("AI") rules, not sound banks. This does not establish what
-the unreadable bytes described below hold.
+character behaviour ("AI") rules, not sound banks. The follow-up check below
+records what could and could not be established about the unreadable bytes.
 
 - A seven-letter identifier and a zero byte are followed by a four-byte
   big-endian version number: 1 (353 files) or 5 (605 files).
 - A header of 36, 40 or 72 bytes is followed by 0, 1, 8 or 9 records of 1,024
   bytes (version 1) or 1,216 bytes (version 5). All 958 file sizes fit this
-  exactly.
+  exactly. Eight bytes after the version number also look random and were not
+  explained (recorded in [issue #384](https://github.com/heaje/muteinous/issues/384)).
 - Records hold rule rows with values such as angles and distances. 84% of the
   bytes after the first 16 are zero.
 - 694 of the 707 per-game file names match the name of a character model file
@@ -148,8 +152,45 @@ the unreadable bytes described below hold.
   wrote the files (an inference); this was not established. No decoding of them
   was attempted.
 
-The app still reports these files as unsupported ("not a SEAD bank"). The
-maintainer allowed a quiet skipped note only if it is confirmed that they hold
-no sound, no dialogue and no link from dialogue text to voice clips. Because of
-the unread bytes and the voice clip names, the agent session did not treat that
-as confirmed; this is the agent's judgment, not a maintainer decision.
+### Follow-up read-only check of the three files
+
+On 2026-12-30, with the maintainer's permission, the three files were read again.
+Among the 163 version-1 tables of the one game concerned, exactly three have,
+from byte 20 on, a 16-byte aligned window with no zero byte and at least 12
+different values that is neither printable ASCII nor decodable as code page
+932 (Shift-JIS), even after dropping up to one leading and two trailing bytes.
+One is 1,064 bytes (one record); two are 9,256 bytes (nine records).
+
+Outside the two records described next, the odd bytes counted (211 rows across
+the three files) fill the last 24 bytes of 32-byte rows. Those rows start with
+one of only four 8-byte values (195 of the 211 with the same one). 101 other
+rows with those starts hold no such bytes.
+
+The whole record is the seventh of nine and is byte-identical in the two large
+files. It has 11 runs of three or more equal bytes, far more than random data
+would, so it does not look like well-compressed or well-encrypted data. What it
+is was not established. The eighth record's first 640 bytes are also mostly not
+readable as text or rule values. Six values that look like memory addresses
+follow them. The eighth and ninth records hold 29 distinct voice clip names (8
+and 21). This supports, but does not prove, that the unexplained bytes are
+leftover memory of the tool that wrote the files.
+
+No Japanese kana text was found anywhere in the three files. 54 samples of
+16 bytes from the unexplained bytes were not found in any of the game's 2,774
+voice, music, sound-effect and movie files (1.24 GB). A raw byte search would
+not find the same content stored differently, for example compressed.
+
+Nothing was decoded or decrypted, no program was examined, nothing was written
+to the game folder and no bytes were copied to disk. The bytes remain
+unexplained. Nothing found shows sound, dialogue or a text-to-voice link beyond
+the known clip-name list, so under the maintainer's decision all tables that
+fit the layout are quiet.
+
+### Scan behavior
+
+Scans record a file that fits the layout above as a quiet skipped note; it
+stays uninspected. Recognition uses only the identifier, version and size, not
+the content and not the game. Real files have not been run through the new
+check. A file that does not fit, and any such entry inside an archive, is still
+reported. The three files with unexplained bytes are treated the same way as
+the others.
