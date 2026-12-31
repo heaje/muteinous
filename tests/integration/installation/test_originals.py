@@ -18,6 +18,7 @@ from muteinous.infrastructure.installation.originals import (
     OriginalView,
 )
 from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
+from muteinous.infrastructure.installation.scope import InstallScope
 from muteinous.infrastructure.installation.survey import stamp_game
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
@@ -70,6 +71,7 @@ def _install(
             tuple(operations),
             False,
             stamp_game(game, ("voice.wav",) if replace_audio else ()),
+            InstallScope((), 0, 0, 0, (), 0, 0, 0),
         ),
     )
 
@@ -108,6 +110,7 @@ def test_original_view_passthrough_and_apply_restore_states(tmp_path: Path) -> N
         ),
         False,
         stamp_game(game, ("voice.wav",)),
+        InstallScope((), 0, 0, 0, (), 0, 0, 0),
     )
     installer = make_installer(app)
     installer.apply(game, plan)
@@ -314,6 +317,7 @@ def test_apply_reads_saved_numbered_vpk_volume(tmp_path: Path) -> None:
             ),
             False,
             stamp_game(game),
+            InstallScope((), 0, 0, 0, (), 0, 0, 0),
         ),
     )
     after = scan(app)

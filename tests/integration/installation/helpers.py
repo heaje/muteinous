@@ -11,6 +11,7 @@ from muteinous.infrastructure.installation.plan import (
     InstallPlan,
     ReplaceFile,
 )
+from muteinous.infrastructure.installation.scope import InstallScope
 from muteinous.infrastructure.installation.survey import stamp_game
 from muteinous.infrastructure.platform.windows_access import Access
 from muteinous.infrastructure.platform.windows_processes import RunningProcess
@@ -83,6 +84,7 @@ def make_plan(
         tuple(operations),
         experimental,
         stamp_game(game, sources),
+        InstallScope((), 0, 0, 0, (), 0, 0, 0),
     )
 
 

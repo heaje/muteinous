@@ -46,6 +46,7 @@ def test_restore_round_trip_reapply_preserves_original_once_and_history(
         ),
         False,
         plan.scanned,
+        plan.scope,
     )
     before = snapshot(game)
     app = tmp_path / "app"

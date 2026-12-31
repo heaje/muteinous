@@ -336,6 +336,7 @@ def test_apply_while_installed_is_refused(tmp_path: Path) -> None:
         ),
         next_plan.experimental,
         next_plan.scanned,
+        next_plan.scope,
     )
     with pytest.raises(InstallationError, match="restore first"):
         installer.apply(game, next_plan)
@@ -374,6 +375,7 @@ def test_copied_or_moved_installed_folder_is_refused(
         ),
         False,
         first_plan.scanned,
+        first_plan.scope,
     )
     expected = snapshot(copied)
     with pytest.raises(InstallationError, match="previously installed"):
@@ -468,6 +470,7 @@ def test_staged_file_inside_game_is_refused(tmp_path: Path) -> None:
         ),
         plan.experimental,
         plan.scanned,
+        plan.scope,
     )
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="inside the game folder"):
@@ -515,6 +518,7 @@ def test_staged_link_is_refused(
         ),
         False,
         plan.scanned,
+        plan.scope,
     )
     expected = snapshot(game)
     with pytest.raises(InstallationError, match="ordinary unlinked"):

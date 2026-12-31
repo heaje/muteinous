@@ -60,10 +60,12 @@ from muteinous.infrastructure.installation.errors import (
     InstallationError,
     InstallBlocked,
 )
+from muteinous.infrastructure.installation.manifest import Manifest
 from muteinous.infrastructure.installation.originals import (
     OriginalUnavailable,
     OriginalView,
 )
+from muteinous.infrastructure.installation.results import BlockKind
 from muteinous.infrastructure.installation.survey import (
     GameStamp,
     deserialize_game_stamp,
@@ -103,7 +105,7 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.infrastructure.tools import ToolUnavailable
 from muteinous.infrastructure.tools.vgmstream import managed_decoder
 from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
-from muteinous.models.source import AssetFingerprints
+from muteinous.models.source import AssetFingerprints, SourceAssetId
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.pak import check_pak_key
 from muteinous.plugins.video_games.formats.audio.supported import (
@@ -151,6 +153,7 @@ from muteinous.workflow.persistence import (
 from muteinous.workflow.prepare import (
     PreparedInstall,
     PrepareRefusal,
+    PrepareScope,
     RefusalKind,
     review_basis,
     scope_of,
@@ -1163,6 +1166,56 @@ class GameSession:
         with self.service._scan_lock:
             return self._review_locked(observer)
 
+    def scope(
+        self, review: Review, exclude: frozenset[str] = frozenset()
+    ) -> PrepareScope | PrepareRefusal:
+        """Return the reviewed preparation scope, including unreadable-folder cause."""
+        with self.service._scan_lock:
+            return self._scope_locked(review, exclude)
+
+    def _scope_locked(
+        self, review: Review, exclude: frozenset[str]
+    ) -> PrepareScope | PrepareRefusal:
+        result = scope_of(review, exclude)
+        if (
+            isinstance(result, PrepareRefusal)
+            and result.kind is RefusalKind.NEEDS_RESCAN
+            and review.stamp is None
+        ):
+            survey = survey_game(self.folder)
+            if survey.unreadable:
+                return PrepareRefusal(
+                    RefusalKind.FOLDER_UNREADABLE, paths=survey.unreadable
+                )
+        return result
+
+    def installed_outdated(
+        self, manifest: Manifest, *, observer: Observer = lambda _e: None
+    ) -> tuple[StaleReason, ...] | None:
+        """Recalculate the manifest's recorded censorship basis without inference."""
+        with self.service._scan_lock:
+            review = self._review_locked(observer)
+            if (
+                review is None
+                or review.speech is None
+                or not review.choices_readable
+                or review.preview is None
+                or review.content_id != manifest.content_id
+            ):
+                return None
+            recorded = EditBasis(
+                manifest.content_id,
+                manifest.audio_settings,
+                manifest.language_rules,
+                manifest.language_outcome,
+                manifest.edit_outcome,
+                {SourceAssetId(key): value for key, value in manifest.sources.items()},
+            )
+            current = review_basis(review, frozenset(manifest.scope.excluded))
+            if isinstance(current, PrepareRefusal):
+                return None
+            return stale_reasons(recorded, current)
+
     def compare_current(
         self,
         review: Review,
@@ -1181,7 +1234,23 @@ class GameSession:
             current_stamp = stamp_game(
                 self.folder, [source.path for source in review.stamp.sources]
             )
-        except (InstallBlocked, InstallationError, OSError) as error:
+        except InstallBlocked as error:
+            unreadable = next(
+                (
+                    block
+                    for block in error.report.blocks
+                    if block.kind is BlockKind.FOLDER_UNREADABLE
+                ),
+                None,
+            )
+            if unreadable is not None:
+                return PrepareRefusal(
+                    RefusalKind.FOLDER_UNREADABLE,
+                    paths=unreadable.items,
+                    detail=str(error),
+                )
+            return PrepareRefusal(RefusalKind.GAME_CHANGED, detail=str(error))
+        except (InstallationError, OSError) as error:
             return PrepareRefusal(RefusalKind.GAME_CHANGED, detail=str(error))
         if current_stamp != review.stamp:
             return PrepareRefusal(RefusalKind.GAME_CHANGED)
@@ -1280,7 +1349,7 @@ class GameSession:
         PreparedInstall owns the staged files until it is closed.
         """
         with self.service._scan_lock:
-            scope = scope_of(review, exclude)
+            scope = self._scope_locked(review, exclude)
             if isinstance(scope, PrepareRefusal):
                 return scope
             if scope.blocked:

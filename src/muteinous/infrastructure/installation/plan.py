@@ -10,6 +10,7 @@ from muteinous.core.filtering.reevaluation import EditBasis
 from muteinous.core.filtering.settings import AudioSettings
 from muteinous.infrastructure.installation.errors import InstallationError
 from muteinous.infrastructure.installation.paths import validate_destinations
+from muteinous.infrastructure.installation.scope import InstallScope, validate_scope
 from muteinous.infrastructure.installation.survey import GameStamp
 from muteinous.models.source import SourceFingerprint
 
@@ -36,6 +37,7 @@ class InstallPlan:
     operations: tuple[ReplaceFile | AddFile, ...]
     experimental: bool
     scanned: GameStamp
+    scope: InstallScope
 
 
 def _fingerprint(value: object) -> bool:
@@ -55,6 +57,8 @@ def validate_plan(plan: InstallPlan) -> None:
         raise InstallationError("Invalid installation plan.")
     if not isinstance(plan.scanned, GameStamp):
         raise InstallationError("Installation plan has no valid game stamp.")
+    if not validate_scope(plan.scope):
+        raise InstallationError("Installation plan has no valid install scope.")
     if not plan.operations:
         raise InstallationError("Installation plan has no operations.")
     if not isinstance(plan.basis, EditBasis) or plan.basis.edits is None:

@@ -14,6 +14,7 @@ from muteinous.infrastructure.installation import (
 from muteinous.infrastructure.installation import files as installation_files
 from muteinous.infrastructure.installation.manifest import load_manifest
 from muteinous.infrastructure.installation.plan import AddFile, InstallPlan, ReplaceFile
+from muteinous.infrastructure.installation.scope import InstallScope
 from muteinous.infrastructure.installation.survey import stamp_game
 from muteinous.infrastructure.platform import durable_files
 from muteinous.infrastructure.sources.fingerprints import fingerprint_file
@@ -85,6 +86,7 @@ def fixture_tree(
         ),
         False,
         stamp_game(game, ("audio/existing/one.bin", "audio/two.bin")),
+        InstallScope((), 0, 0, 0, (), 0, 0, 0),
     )
     return game, app, plan, start
 

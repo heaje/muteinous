@@ -46,6 +46,7 @@ from muteinous.infrastructure.installation.results import (
     GuardWarning,
     WarningKind,
 )
+from muteinous.infrastructure.installation.scope import InstallScope
 from muteinous.infrastructure.installation.survey import (
     GameStamp,
     StampedFile,
@@ -65,6 +66,7 @@ __all__ = [
     "InstallationStatus",
     "Installer",
     "InstallPlan",
+    "InstallScope",
     "InstallationBusy",
     "InstallationError",
     "InstallBlocked",
