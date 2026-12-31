@@ -1,7 +1,9 @@
 """Contract tests for staged ZIP rewriting."""
 
 import io
+import struct
 import zipfile
+import zlib
 from pathlib import Path
 from typing import BinaryIO, cast
 
@@ -379,6 +381,69 @@ def test_empty_replacements_are_refused(tmp_path: Path) -> None:
     _archive(source)
     with pytest.raises(UnsupportedFormat):
         write_zip(source, staged, {}, fingerprint=fingerprint_file(source))
+    assert not staged.exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "unicode_extra"),
+    [("aaa\\bbb.wav", False), ("plain.wav", True)],
+)
+def test_backslash_name_and_matching_unicode_path_rewrite(
+    tmp_path: Path, name: str, unicode_extra: bool
+) -> None:
+    source, staged, replacement = (
+        tmp_path / item for item in ("source.zip", "staged.zip", "replacement")
+    )
+    stored_name = "aaa_bbb.wav" if name == "aaa\\bbb.wav" else name
+    info = zipfile.ZipInfo(stored_name, (2020, 2, 3, 4, 5, 6))
+    if unicode_extra:
+        encoded = stored_name.encode("utf-8")
+        body = b"\x01" + struct.pack("<I", zlib.crc32(encoded)) + encoded
+        info.extra = struct.pack("<HH", 0x7075, len(body)) + body
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr(info, b"before")
+    if name == "aaa\\bbb.wav":
+        source.write_bytes(source.read_bytes().replace(b"aaa_bbb.wav", b"aaa\\bbb.wav"))
+    original = source.read_bytes()
+    layout = read_layout(source)
+    assert layout.entries[0].name == name
+    raw_name = layout.entries[0].raw_name
+    replacement.write_bytes(b"after")
+    write_zip(source, staged, {name: replacement}, fingerprint=fingerprint_file(source))
+    output_layout = read_layout(staged)
+    assert output_layout.entries[0].name == name
+    assert output_layout.entries[0].raw_name == raw_name
+    assert staged.read_bytes().count(raw_name) >= 2
+    assert source.read_bytes() == original
+    with zipfile.ZipFile(staged) as archive:
+        assert archive.read(archive.infolist()[0]) == b"after"
+
+
+def test_target_with_unreproducible_flag_is_refused(tmp_path: Path) -> None:
+    source, staged, replacement = (
+        tmp_path / item for item in ("source.zip", "staged.zip", "replacement")
+    )
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("target", b"before")
+    raw = bytearray(source.read_bytes())
+    layout = read_layout(source)
+    local = layout.entries[0].start
+    central = raw.find(b"PK\x01\x02")
+    local_flags = int.from_bytes(raw[local + 6 : local + 8], "little") | 0x10
+    central_flags = int.from_bytes(raw[central + 8 : central + 10], "little") | 0x10
+    raw[local + 6 : local + 8] = local_flags.to_bytes(2, "little")
+    raw[central + 8 : central + 10] = central_flags.to_bytes(2, "little")
+    source.write_bytes(raw)
+    replacement.write_bytes(b"after")
+    with pytest.raises(
+        UnsupportedFormat, match="ZIP entry uses features that cannot be reproduced"
+    ):
+        write_zip(
+            source,
+            staged,
+            {"target": replacement},
+            fingerprint=fingerprint_file(source),
+        )
     assert not staged.exists()
 
 

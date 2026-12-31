@@ -414,6 +414,9 @@ def _target(layout: ZipLayout, name: str) -> _Entry:
                         )
                 except UnicodeDecodeError as error:
                     raise MalformedFormat("invalid Unicode ZIP path") from error
+    local_flags = struct.unpack_from("<H", entry.local, 6)[0]
+    if entry.flags & ~0x080E or local_flags & ~0x080E:
+        raise UnsupportedFormat("ZIP entry uses features that cannot be reproduced")
     return entry
 
 
@@ -661,9 +664,13 @@ def _verify(
             raise MalformedFormat("staged ZIP local header differs")
     try:
         with zipfile.ZipFile(staged) as archive:
+            infos = {info.orig_filename: info for info in archive.infolist()}
             for name, expected in replacement_fingerprints.items():
+                info = infos.get(name)
+                if info is None:
+                    raise MalformedFormat("staged ZIP replacement is missing")
                 h = SourceHasher()
-                with archive.open(name) as entry:
+                with archive.open(info) as entry:
                     while True:
                         _cancel(cancelled)
                         block = entry.read(_CHUNK)
