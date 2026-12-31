@@ -219,20 +219,23 @@ def test_listing_reports_off_boundary_shorter_packet_chain(
 
 
 @pytest.mark.parametrize(
-    ("packet_count", "reported"),
-    [(2, False), (3, True), (4, True)],
-    ids=["below-minimum", "minimum", "longer-short-clip"],
+    ("packet_count", "reported", "identical"),
+    [(2, False, False), (3, True, False), (4, True, False), (4, True, True)],
+    ids=["below-minimum", "minimum", "longer-short-clip", "identical-packets"],
 )
 def test_listing_reports_complete_aligned_short_clip(
-    packet_count: int, reported: bool
+    packet_count: int, reported: bool, identical: bool
 ) -> None:
     listing = OPUS_PACKETS_FORMAT.sounds
     assert listing is not None
     packets = opus_packets(count=packet_count)
-    packets = [
-        packet[:1] + bytes((index,)) + packet[2:]
-        for index, packet in enumerate(packets)
-    ]
+    if identical:
+        packets = [packets[0]] * packet_count
+    else:
+        packets = [
+            packet[:1] + bytes((index,)) + packet[2:]
+            for index, packet in enumerate(packets)
+        ]
     raw = aligned_file(clip(opus_packets()), clip(packets))
 
     result = listing(io.BytesIO(raw), len(raw))

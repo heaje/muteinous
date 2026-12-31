@@ -837,10 +837,12 @@ recognized file with less than half of its bytes covered by Opus clips, ADPCM
 sounds and padding is also reported as a scan failure. Fragments under eight
 packets that are not complete aligned short clips, single- and two-packet
 clips, short clips with a changing TOC byte or an exact TOC not used by a read
-clip, all-byte-identical short clips or runs, unaligned short clips, unknown
+clip, all-byte-identical runs, unaligned short clips, unknown
 configurations under 32 packets, and invalid packet lengths remain unreported.
-All-byte-identical packet sequences are excluded because one repeated frame
-carries no speech and repeated-value tables can resemble packet data.
+Identical-packet short clips are reported. Runs of eight or more identical
+packets are ignored because repeated-value tables can resemble them. A repeated
+packet can carry sound, so an identical-packet damaged run is a known limit,
+not proof of silence.
 `READER_REVISION` was raised to 6, so saved scans are not reused and unchanged
 files are listed again. See the
 [reading guide](../opus-packet-reading.md),

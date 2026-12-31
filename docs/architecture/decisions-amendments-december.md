@@ -867,10 +867,12 @@ implementation choices, not separate maintainer decisions.
 For recognized headerless Opus files, report varied constant-TOC packet chains
 of at least 32 packets with single-frame TOCs at any offset; also report chains
 of at least eight packets when their TOC configuration matches a read clip.
-Report complete varied aligned clips of three to seven packets when the exact
-TOC byte matches a read clip. Two-packet clips, clips whose TOC byte changes
+Report complete aligned clips of three to seven packets, identical packets or
+not, when the exact TOC byte matches a read clip. Two-packet clips, clips whose TOC byte changes
 within the clip, and clips with an exact TOC byte not used by a read clip remain
 unreported by this rule. Merge overlapping packet-chain intervals, do not report
-byte-identical packet runs, and preserve already-listed sounds and decoded
-audio. A separate matching chain can help confirm a file with one later
+byte-identical packet runs (which can resemble repeated-value tables), and
+preserve already-listed sounds and decoded audio. A repeated packet can carry
+sound, so an identical-packet damaged run is a known limit, not proof of
+silence. A separate matching chain can help confirm a file with one later
 complete aligned clip; it must not overlap that clip.

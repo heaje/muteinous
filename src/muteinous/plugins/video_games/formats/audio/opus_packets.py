@@ -569,7 +569,6 @@ def _listing(
                     if (
                         MIN_SHORT_PACKETS <= count < MIN_PACKETS
                         and terminated
-                        and varied
                         and toc is not None
                         and toc in known_tocs
                         and not overlaps_run

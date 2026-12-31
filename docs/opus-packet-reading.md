@@ -45,9 +45,11 @@ The latter reports the
 share not turned into clips and says that part's contents are not known; it
 does not claim speech is missing. Messages give no file name. The percentage is
 rounded down to a whole number, so a reported value is still at least 50%.
-Runs whose packets are all byte-identical are ignored. It does not read archive
-entries. The three skipped-clip messages say the data was not read and any
-speech in it was not censored.
+Identical-packet short clips are reported. Runs of eight or more identical
+packets are ignored because repeated-value tables can resemble them. A repeated
+packet can carry sound, so an identical-packet damaged run is a known limit,
+not proof of silence. It does not read archive entries. The three skipped-clip
+messages say the data was not read and any speech in it was not censored.
 
 Each clip has 8 to 400,000 packets. Each packet is 2 to 1,276 bytes, contains
 one frame, and has the same TOC byte as every other packet in the clip. The
@@ -59,10 +61,8 @@ reported short clip; two-packet clips are not reported. Fewer than eight
 packets remains unreadable by the decoder. Pieces under eight packets that are
 not complete aligned short clips are not reported. Short aligned clips whose
 exact TOC byte is not used by a read clip, or whose TOC byte changes within the
-clip, are not reported. Single-packet clips, two-packet clips, and short clips
-or runs whose packets are all byte-identical are not reported: one repeated
-frame carries no speech, and repeated-value tables can resemble packet data.
-Pieces with TOCs/configurations no read clip uses and fewer than 32 packets,
+clip, are not reported. Single-packet clips, two-packet clips, pieces with
+TOCs/configurations no read clip uses and fewer than 32 packets,
 short clips at unaligned offsets, and packets outside the 2-to-1,276-byte range
 are not reported. Complete
 multi-frame/changing-TOC variants are reported only when aligned; damaged or
