@@ -99,13 +99,14 @@ An archive with any of these conditions stops the whole preparation; nothing is
 installed. The user can leave those lines out and prepare again. Refusals
 include encryption, patched data, any method other than stored or deflate
 anywhere in the archive, spanned or split archives, duplicate names,
-changed-entry names differing from another only by letter case or slash
-direction, disagreeing Unicode path fields, mismatched local and central
-headers, signed archives (`META-INF/*.SF`), or a rebuild needing ZIP64 records
-the original lacks. Refusals also include data before the first entry, between
-entries, before the central directory, or after the end record, including
-self-extracting stubs and signing blocks; and archives with more than one
-possible end record.
+changed entries with general-purpose flag bits other than the deflate options
+(`0x2`, `0x4`), data descriptor (`0x8`), and UTF-8 name (`0x800`), changed-entry
+names differing from another only by letter case or slash direction, disagreeing
+Unicode path fields, mismatched local and central headers, signed archives
+(`META-INF/*.SF`), or a rebuild needing ZIP64 records the original lacks.
+Refusals also include data before the first entry, between entries, before the
+central directory, or after the end record, including self-extracting stubs and
+signing blocks; and archives with more than one possible end record.
 
 The staged archive is re-read and checked for structure, names, order, and
 metadata. Unchanged entries are checked byte for byte; changed entries are
