@@ -365,8 +365,9 @@ def _workflow_preview_bytes(
     session: GameSession, review: Review, line: LinePreview, scratch: Path
 ) -> bytes:
     assert review.preview is not None
-    with review.preview.open_audio(line, session.originals(review, scratch)) as audio:
-        return b"".join(audio.blocks)
+    with session.originals(review, scratch) as originals:
+        with review.preview.open_audio(line, originals) as audio:
+            return b"".join(audio.blocks)
 
 
 def test_review_rejects_stale_reader_results(

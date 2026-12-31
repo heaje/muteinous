@@ -1,7 +1,9 @@
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from muteinous.cli.filtering_report import (
     check_preview_folder,
@@ -46,7 +48,7 @@ class _Original:
         ]
 
 
-def _provider(service: PreviewService) -> OpenOriginal:
+def _provider(service: PreviewService) -> AbstractContextManager[OpenOriginal]:
     @contextmanager
     def open_original(key: SegmentKey) -> Iterator[_Original]:
         assets = service.scan.dependencies[key.segment_id]
@@ -55,7 +57,11 @@ def _provider(service: PreviewService) -> OpenOriginal:
             {asset: service.scan.fingerprints[asset] for asset in assets},
         )
 
-    return open_original
+    @contextmanager
+    def shared() -> Iterator[OpenOriginal]:
+        yield open_original
+
+    return shared()
 
 
 def _review(
@@ -180,12 +186,52 @@ def test_failing_provider_leaves_no_partial_files(tmp_path: Path) -> None:
     service, _, _, _, _ = _setup()
 
     @contextmanager
-    def broken(_key: SegmentKey) -> Iterator[_Original]:
-        raise RuntimeError("source failed")
-        yield
+    def broken() -> Iterator[OpenOriginal]:
+        @contextmanager
+        def open_broken(_key: SegmentKey) -> Iterator[_Original]:
+            raise RuntimeError("source failed")
+            yield
+
+        yield open_broken
 
     destination = tmp_path / "broken"
-    assert not write_previews(service, broken, destination)
+    assert not write_previews(service, broken(), destination)
+    assert not tuple(destination.iterdir())
+
+
+def test_final_source_failure_removes_all_previews_from_this_block(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    service, _, _, _, _ = _setup()
+    destination = tmp_path / "previews"
+
+    @contextmanager
+    def stale_after_block() -> Iterator[OpenOriginal]:
+        with _provider(service) as provider:
+            yield provider
+        raise ValueError("final source check failed")
+
+    assert not write_previews(service, stale_after_block(), destination)
+    assert not tuple(destination.iterdir())
+    message = capsys.readouterr().out
+    assert "source changed or could not be verified" in message
+    assert "all previews from this run were removed" in message
+
+
+def test_interrupted_preview_block_removes_files_and_reraises(
+    tmp_path: Path,
+) -> None:
+    service, _, _, _, _ = _setup()
+    destination = tmp_path / "interrupted"
+
+    @contextmanager
+    def interrupted() -> Iterator[OpenOriginal]:
+        with _provider(service) as provider:
+            yield provider
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        write_previews(service, interrupted(), destination)
     assert not tuple(destination.iterdir())
 
 

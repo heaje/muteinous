@@ -6,6 +6,7 @@ import gc
 import os
 import threading
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
@@ -1610,11 +1611,13 @@ class GameSession:
             )
             return rebuilt
 
-    def originals(self, review: Review, scratch_root: Path) -> OpenOriginal:
+    def originals(
+        self, review: Review, scratch_root: Path
+    ) -> AbstractContextManager[OpenOriginal]:
         return SourceOriginals(
             review.scan,
             self.folder,
             self.formats,
             scratch_root,
             self.service.app_root,
-        ).open
+        ).shared()
