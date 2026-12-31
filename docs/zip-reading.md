@@ -1,7 +1,8 @@
-# Reading audio in ZIP archives — Issue #237
+# Reading and writing audio in ZIP archives — Issues #237 and #467
 
 This guide covers audio stored in ZIP archives. The [installation scanning
-guide](scanning.md) describes the bounded, read-only scan contract.
+guide](scanning.md) describes the bounded, read-only scan contract. The writer
+described below is separate from the reader.
 
 ## Recognition, entries, and identity
 
@@ -76,5 +77,49 @@ Advisory temporary-space checks and their limits are described in
 its prior staging behavior. Copies are cleaned on success, error, or
 cancellation, and cancellation is checked between blocks.
 
-Synthetic tests do not establish behavior on every real archive. The reader
-does not write or rebuild archives; that is milestone M4.
+Synthetic tests do not establish behavior on every real archive.
+
+## Writing censored audio back
+
+The [ZIP writer](../src/muteinous/plugins/video_games/formats/containers/zip_writer.py)
+lets the prepare step censor supported sounds stored directly in a ZIP archive,
+recognized by content regardless of suffix: PCM WAV, MS/IMA ADPCM WAV, Ogg
+Opus, and MP3. It uses the same writers and limits as loose files. Only silence
+censorship is supported. Sounds inside a bank inside a ZIP, nested archives,
+and other encodings are unsupported.
+
+The archive is rebuilt, replacing only changed entries. Every other entry keeps
+its stored bytes, name, order in both the local headers and central directory,
+method, and metadata. Changed entries keep their method (stored or deflate),
+name, and metadata. Offsets, sizes, and CRCs are rebuilt. Data descriptors and
+ZIP64 records are kept in their original form. Later stored-entry data
+alignment is not preserved when an earlier entry changes size.
+
+An archive with any of these conditions stops the whole preparation; nothing is
+installed. The user can leave those lines out and prepare again. Refusals
+include encryption, patched data, any method other than stored or deflate
+anywhere in the archive, spanned or split archives, duplicate names,
+changed-entry names differing from another only by letter case or slash
+direction, disagreeing Unicode path fields, mismatched local and central
+headers, signed archives (`META-INF/*.SF`), or a rebuild needing ZIP64 records
+the original lacks. Refusals also include data before the first entry, between
+entries, before the central directory, or after the end record, including
+self-extracting stubs and signing blocks; and archives with more than one
+possible end record.
+
+The staged archive is re-read and checked for structure, names, order, and
+metadata. Unchanged entries are checked byte for byte; changed entries are
+decompressed and fingerprinted. Only then does the shared installer save the
+original and replace the file. Restore puts the original back byte for byte.
+Entries and archives are streamed in chunks; only the central directory is
+held. Preparation asks for disk space equal to twice the archive size (rewritten
+archive plus saved original), plus room for changed entries. The installer
+separately checks the app and game volumes. A large archive is rewritten in full
+and hashed or read more than once, so preparation takes time.
+
+There is no established ZIP mod route: no engine file has been identified that
+shows added ZIP files are loaded, so the archive is replaced and no route is
+invented ([D132](architecture/decisions-discovery.md#d132--prohibit-maintained-game-specific-knowledge-in-the-codebase)).
+No game has been confirmed to accept a rebuilt archive, and no real game archive
+was used. Apply still asks for experimental confirmation. A game that checks
+archive checksums may reject the rebuilt archive.

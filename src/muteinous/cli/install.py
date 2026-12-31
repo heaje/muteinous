@@ -156,6 +156,10 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
         print(
             "Censored P3A sounds go into an added mod file in the game's mods folder; the game's own archives are not changed. No mod file written by Muteinous has been confirmed to work in any game."
         )
+    if any(sid.startswith("zip:") for sid in scope.changing):
+        print(
+            "Censored sounds stored in a ZIP archive are written by rebuilding that archive with only those entries changed; the archive is replaced and its original is saved. No game has been confirmed to accept a rebuilt archive."
+        )
     for sid in scope.changing:
         audio = review.preview.line(sid).audio
         assert audio is not None and audio.instruction is not None
