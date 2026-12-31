@@ -1036,3 +1036,33 @@ still excludes power-loss durability (D125); results are rehashed before reuse.
 Extended attributes and resource forks remain outside the integrity guarantee.
 
 2026-12-31 (#473): this adds volume-boundary evidence for [D01](decision-coverage-native-boundaries.md#d01), [D19](decision-coverage-native-boundaries.md#d19), [D108](decision-coverage-storage.md#d108), [D109](decision-coverage-storage.md#d109), and portability-job coverage for [D165](decision-coverage-governance.md#d165).
+
+## Shared archive verification (#440)
+
+Container-backed segment opens can share one verification block. The first
+source use is fully fingerprinted against scan evidence; later uses check
+metadata and consumed bytes against block-local digests, and sources used more
+than once are fully checked again at successful block close. Listings are
+shared within the block, with at most one unused temporary-data listing kept;
+compressed BIF sounds are read from their decompressed copy. Failed or
+interrupted preview runs remove files written during that run, while a killed
+process can leave files unchecked. This is not an atomic snapshot: same-size,
+same-mtime changes to unread bytes in a source used at least twice can be
+noticed only at close, and an undone change is not detected. For a single-use
+source, such a change is not detected, as before.
+
+Synthetic [original-provider unit tests](../../tests/unit/plugins/video_games/test_originals.py)
+cover loose-source verification and scratch cleanup, shared listing reuse and
+release, metadata changes, changed consumed bytes, changed unused bytes found
+at close for a repeated source, and compressed-BIF listing release. Synthetic
+[preview-writer unit tests](../../tests/unit/cli/test_filtering_report.py)
+cover refusal of partial output, cleanup after a final source-check failure or
+interruption, and preservation of existing files. Existing
+[speech integration tests](../../tests/integration/plugins/video_games/scanning/test_speech.py)
+cover stale-source outcomes after container range, block-boundary, and header
+changes, alongside successful speech processing.
+
+Not verified: real installations, native Linux/macOS behavior outside CI, or
+real-world speed. This evidence does not establish an atomic source snapshot or
+detect an unread-byte change in a repeated source that is reverted before block
+close.

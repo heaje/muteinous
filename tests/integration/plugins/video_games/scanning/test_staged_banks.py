@@ -24,6 +24,7 @@ from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.fsb import fmod_format
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.scanning import job as job_module
+from muteinous.plugins.video_games.scanning import reopen as reopen_module
 from muteinous.plugins.video_games.scanning import speech as speech_module
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
@@ -278,7 +279,7 @@ def test_staged_bank_sound_range_change_after_proof_is_stale(
     path.write_bytes(original)
     namespace = ProvisionalNamespace("video-games", "known-originals")
     formats = _formats()
-    prove = speech_module._prove_container
+    prove = getattr(speech_module, "prove_container")
 
     def prove_then_edit(*args: Any, **kwargs: Any) -> Any:
         proof = prove(*args, **kwargs)
@@ -287,7 +288,7 @@ def test_staged_bank_sound_range_change_after_proof_is_stale(
         os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
         return proof
 
-    monkeypatch.setattr(speech_module, "_prove_container", prove_then_edit)
+    monkeypatch.setattr(speech_module, "prove_container", prove_then_edit)
     with make_queue() as queue:
         scan_job = _submit(queue, root, namespace, formats)
         assert queue.drain(10)
@@ -362,7 +363,7 @@ def test_staged_speech_detects_change_after_container_fingerprint(
         scan = queue.snapshot(scan_job).result
         assert isinstance(scan, ScanResult)
         fingerprint: Callable[..., Any] = getattr(
-            speech_module, "fingerprint_container"
+            reopen_module, "fingerprint_container"
         )
 
         def fingerprint_then_edit(*args: Any, **kwargs: Any) -> Any:
@@ -375,7 +376,7 @@ def test_staged_speech_detects_change_after_container_fingerprint(
             return evidence
 
         monkeypatch.setattr(
-            speech_module, "fingerprint_container", fingerprint_then_edit
+            reopen_module, "fingerprint_container", fingerprint_then_edit
         )
         pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
         speech_job = submit_speech_analysis(
