@@ -1,4 +1,4 @@
-# Reading audio in VPK archives — Issue #257
+# Reading and writing audio in VPK archives — Issue #257, #468
 
 This guide covers audio stored in Source VPK archives. The [installation
 scanning guide](scanning.md) describes the bounded, read-only scan contract.
@@ -69,5 +69,34 @@ unstable during scanning. Speech re-proves and verifies all dependent files
 before reading through concatenated verified slices. Missing and truncated
 entry data fails only the affected sound.
 
-Synthetic tests do not establish behavior on every real archive. The reader
-does not write or rebuild archives, and no game assets are used.
+## Writing censored audio back
+
+Preparation can write supported direct audio entries using the existing audio
+writers. It first checks whether the game's `gameinfo.txt` search paths show a
+`*/custom/*` wildcard for the relevant game path ID before the archive. When
+that route is established, the censored file is added at
+`custom/muteinous/<entry path>` and the VPK is left untouched. If no shared
+custom wildcard route exists, an earlier ordinary directory mount can be used
+when its loose-file destination is clean; the censored file is added directly
+at `<directory>/<entry path>`. If neither route is available and clean, the
+archive is rewritten.
+
+Rewriting changes only censored entries. Single-file and multi-part archives
+are supported; offsets, CRCs, and version-2 checksums are rebuilt, while other
+bytes are preserved. Originals are saved by the shared installer and Restore
+returns them.
+
+Preparation refuses unclear load order (including `gameinfo.gi`, unparseable
+or conditional search paths, or configuration that does not mount the archive),
+possible competing mod files or archives, signed archives or archives listed
+in a `*.signatures` file, unknown versions, shared entry data, checksum
+mismatches or checksums that cannot be reproduced, and entry names that differ
+only by case. It does not guess.
+
+All files in a multi-file change are prepared and checked before installation.
+If installation fails partway through, the installation is marked incomplete;
+Restore returns every file. There is no automatic rollback.
+
+Synthetic tests do not establish behavior on real archives. No real archive
+has been tested, and no game has been confirmed to accept either a rewritten
+VPK or the added mod file. This support is CLI-only; there is no desktop UI.

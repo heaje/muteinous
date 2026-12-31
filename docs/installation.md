@@ -27,6 +27,11 @@ again; the manifest keeps enough state for recovery. If Restore reports changed
 files, inspect and resolve those files before trying again. Keep the saved
 originals until restore is complete.
 
+For a change involving multiple files, all files are prepared and checked before
+installation begins. If installation then fails partway through, the
+installation is marked incomplete; Restore returns every file. There is no
+automatic rollback.
+
 ## Scanning and preview after Apply
 
 Scans and previews read verified saved originals for replaced files, so their

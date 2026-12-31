@@ -29,6 +29,19 @@ MAX_TREE_BYTES = 64 * 1024 * 1024
 MAX_ENTRIES = 200_000
 MAX_NAME_LENGTH = 1024
 CHUNK_SIZE = 64 * 1024
+DIRECTORY_FILE_SUFFIX = "_dir.vpk"
+VOLUME_NUMBER_WIDTH = 3
+
+
+def volume_name(filename: str, index: int) -> str:
+    stem = (
+        filename[: -len(DIRECTORY_FILE_SUFFIX)]
+        if filename.casefold().endswith(DIRECTORY_FILE_SUFFIX)
+        else None
+    )
+    if stem is None:
+        raise MalformedFormat("VPK container name cannot have numbered volumes")
+    return f"{stem}_{index:0{VOLUME_NUMBER_WIDTH}d}.vpk"
 
 
 @dataclass(frozen=True, slots=True)

@@ -39,11 +39,14 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
 )
 from muteinous.plugins.video_games.formats.containers.vpk import (
     CHUNK_SIZE,
+    DIRECTORY_FILE_SUFFIX,
     EMBEDDED_ARCHIVE_INDEX,
     SIGNATURE_BYTES,
+    VOLUME_NUMBER_WIDTH,
     VPKDirectory,
     VPKEntry,
     read_directory,
+    volume_name,
 )
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
@@ -51,9 +54,6 @@ from muteinous.plugins.video_games.formats.errors import (
     ReadCancelled,
     UnsupportedFormat,
 )
-
-DIRECTORY_FILE_SUFFIX = "_dir.vpk"
-VOLUME_NUMBER_WIDTH = 3
 
 
 def _copy_crc_checked(
@@ -130,17 +130,6 @@ class _ListedVPKEntryCopy:
 @dataclass(frozen=True, slots=True)
 class VPKSound(Sound):
     entry: VPKEntry = field(kw_only=True)
-
-
-def _volume_name(filename: str, index: int) -> str:
-    stem = (
-        filename[: -len(DIRECTORY_FILE_SUFFIX)]
-        if filename.casefold().endswith(DIRECTORY_FILE_SUFFIX)
-        else None
-    )
-    if stem is None:
-        raise MalformedFormat("VPK container name cannot have numbered volumes")
-    return f"{stem}_{index:0{VOLUME_NUMBER_WIDTH}d}.vpk"
 
 
 def _volume_owner(filename: str) -> tuple[str, ...]:
@@ -579,6 +568,6 @@ def vpk_format(
         open_sound=open_sound,
         copy_entry=copy_entry,
         minimum_temporary=minimum_temporary,
-        volume_name=_volume_name,
+        volume_name=volume_name,
         volume_owner=_volume_owner,
     )

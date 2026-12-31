@@ -12,6 +12,13 @@ reading guide](../../../../docs/vpk-reading.md) and [Unreal pak reading
 guide](../../../../docs/unreal-pak-reading.md). Synthetic tests do not
 establish behavior on real archives.
 
+Supported VPK audio can also be censored during CLI preparation. A shared
+`custom/*` route adds a file under `custom/muteinous/`; absent that, a clean
+earlier plain-folder route adds the file directly under that folder. If neither
+route is available and clean, the affected VPK is rewritten. See the
+[VPK writing guide](../../../../docs/vpk-reading.md#writing-censored-audio-back).
+No real archive has been tested or game acceptance confirmed.
+
 P3A archives are read in place and supported audio entries, including banks,
 are passed to existing readers; nested archives are refused. See the
 [P3A reading guide](../../../../docs/p3a-reading.md). No app screen uses this

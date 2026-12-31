@@ -153,15 +153,21 @@ from muteinous.workflow.persistence import (
     saved_results_problem,
 )
 from muteinous.workflow.prepare import (
+    BlockedLine,
     PreparedInstall,
     PrepareRefusal,
     PrepareScope,
     RefusalKind,
     review_basis,
     scope_of,
+    vpk_problem_block,
     write_prepared,
 )
 from muteinous.workflow.prepare_p3a import mod_checker
+from muteinous.workflow.prepare_vpk import (
+    prepared_vpk_routes,
+    vpk_checker,
+)
 
 
 def check_original(_provider: str, _source_id: str, root: Path) -> str | None:
@@ -1181,7 +1187,10 @@ class GameSession:
         self, review: Review, exclude: frozenset[str]
     ) -> PrepareScope | PrepareRefusal:
         result = scope_of(
-            review, exclude, mod_check=mod_checker(self.folder, self.service.app_root)
+            review,
+            exclude,
+            mod_check=mod_checker(self.folder, self.service.app_root),
+            vpk_check=vpk_checker(self.folder, self.service.app_root),
         )
         if (
             isinstance(result, PrepareRefusal)
@@ -1380,6 +1389,7 @@ class GameSession:
                     cancelled=cancelled,
                     game_refusal=lambda: self._stamp_refusal(review),
                     mod_check=mod_checker(self.folder, self.service.app_root),
+                    vpk_check=vpk_checker(self.folder, self.service.app_root),
                 )
             except ReadCancelled as error:
                 raise WorkflowCancelled() from error
@@ -1396,6 +1406,33 @@ class GameSession:
             compared = self._compare_current_locked(
                 prepared.review, prepared.excluded, prepared.plan.basis
             )
+            if compared == ():
+                routes = prepared_vpk_routes(
+                    [
+                        (
+                            line.segment_id,
+                            prepared.review.scan.audio[line.segment_id].native_encoding,
+                            line.destination,
+                        )
+                        for line in prepared.lines
+                    ],
+                    vpk_checker(self.folder, self.service.app_root),
+                )
+                for sid, (parts, route) in routes.items():
+                    if route.problem is not None:
+                        reason = vpk_problem_block(route.problem)
+                        return PrepareRefusal(
+                            RefusalKind.LINES_BLOCKED,
+                            lines=(BlockedLine(sid, (reason,)),),
+                        )
+                    destination = route.destination or parts[0]
+                    prepared_destination = next(
+                        line.destination
+                        for line in prepared.lines
+                        if line.segment_id == sid
+                    )
+                    if destination != prepared_destination:
+                        return PrepareRefusal(RefusalKind.GAME_CHANGED)
             if compared == () and any(
                 isinstance(operation, AddFile) for operation in prepared.plan.operations
             ):
@@ -1403,6 +1440,7 @@ class GameSession:
                     prepared.review,
                     prepared.excluded,
                     mod_check=mod_checker(self.folder, self.service.app_root),
+                    vpk_check=vpk_checker(self.folder, self.service.app_root),
                 )
                 if isinstance(scope, PrepareRefusal):
                     return scope
