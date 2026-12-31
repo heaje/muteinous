@@ -540,7 +540,6 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
         "speech_analysis_signature",
         lambda *_args, **_kwargs: pipe.signature,
     )
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     folder = tmp_path / "synthetic-installation"
     folder.mkdir()
     (folder / "synthetic.exe").write_bytes(b"synthetic program")
