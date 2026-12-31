@@ -18,6 +18,33 @@ Ogg files whose final-page granule claims more samples than their packets decode
 
 Synthetic fixtures verify the readers. WAVC output was compared with an earlier project decoder on installed files. When the reader was added (#228), Ogg output was compared sample for sample with FFmpeg's own Ogg reader when that reader produced the expected length; this is not an independent-decoder comparison, and for Opus both sides then used FFmpeg's decoder.
 
+## Writing censored Ogg Opus
+
+[`write_censored_opus`](../src/muteinous/plugins/video_games/formats/audio/ogg_opus_writer.py)
+stages edits only for loose Ogg Opus files. It keeps the headers, tags, packet
+timings, page granules and identifiers, sample count and pre-skip, plus every
+audio packet outside the edit windows byte for byte. It re-encodes packets
+within about 10 ms before and 50 ms after each cut, rounded outward to whole
+packets. The writer verifies bit-identical decoded audio before the first edit
+window. It also checks the complete decoded stream in bounded 20 ms blocks:
+outside cut windows plus a 15 ms codec-smearing allowance, blocks with source
+RMS at least 0.001 (normalized float PCM) must retain between 0.1× and 4×
+their original RMS. The 0.001 floor intentionally ignores near-silence where
+a level ratio is unstable; it is not a guarantee for quieter samples. Cut
+silence is verified separately.
+
+This check catches complete dropouts, silence, and gross loudness changes in
+blocks above the audibility floor. It compares only block RMS, so it cannot
+detect phase changes, timing shifts, spectral damage, or other waveform
+changes that preserve block loudness. No decoded-waveform SNR condition is
+applied: matrix measurements did not support one that avoided refusing
+legitimate material across the supported source modes.
+
+Vorbis, Opus files inside containers, unsupported layouts, mixed packet
+durations in a window, and styles other than silence are refused. The staged
+file is verified before it is returned. Synthetic tests do not verify
+acceptance or playback by any game.
+
 ## Opus decoder comparison (#394)
 
 Method: one Windows PC, PyAV 19.1.0; the reader was run once with FFmpeg's `opus` decoder and once with libopus float output. One-off local scripts are not in the repository.

@@ -26,6 +26,12 @@ _REVERSE = bytes.maketrans(
 _MAX_PACKET = 16 * 1024 * 1024
 
 
+def ogg_checksum(data: bytes) -> int:
+    """Return the Ogg CRC checksum for a page with its checksum field zeroed."""
+    checksum = zlib.crc32(data.translate(_REVERSE), 0xFFFFFFFF) ^ 0xFFFFFFFF
+    return int(f"{checksum:032b}"[::-1], 2)
+
+
 def _matches_ogg_head(head: bytes) -> bool:
     if len(head) < 27 or head[:4] != b"OggS" or head[4] != 0 or not head[5] & 2:
         return False
@@ -120,8 +126,7 @@ class OGGReader:
         payload = self._read(payload_size, observe=observe)
         page = bytearray(header + lacing + payload)
         page[22:26] = bytes(4)
-        checksum = zlib.crc32(page.translate(_REVERSE), 0xFFFFFFFF) ^ 0xFFFFFFFF
-        checksum = int(f"{checksum:032b}"[::-1], 2)
+        checksum = ogg_checksum(bytes(page))
         if checksum != expected_crc:
             raise MalformedFormat("Invalid Ogg page checksum")
         return flags, granule, serial, sequence, lacing, payload
