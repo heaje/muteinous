@@ -64,8 +64,8 @@ def test_opus_selection_requires_complete_first_clip(tmp_path: Path) -> None:
 def test_opus_damaged_first_clip_is_selected_and_reported(
     tmp_path: Path, damaged_packet: int
 ) -> None:
-    damaged = bytearray(clip(opus_packets(count=48)))
     packets = opus_packets(count=48)
+    damaged = bytearray(clip(packets))
     position = sum(2 + len(packet) for packet in packets[:damaged_packet])
     damaged[position : position + 2] = b"\0\0"
     raw = aligned_file(bytes(damaged), clip(opus_packets()), clip(opus_packets()))
@@ -111,6 +111,54 @@ def test_opus_damaged_first_clip_is_selected_and_reported(
         item.id for item in repeated.segments
     }
     assert repeated.failures
+
+
+def test_opus_damaged_first_clip_and_one_later_clip_are_confirmed_and_reported(
+    tmp_path: Path,
+) -> None:
+    packets = [
+        packet[:1] + bytes((index,)) + packet[2:]
+        for index, packet in enumerate(opus_packets(count=48))
+    ]
+    damaged = bytearray(clip(packets))
+    packet_positions = []
+    position = 0
+    for packet in packets:
+        packet_positions.append(position)
+        position += 2 + len(packet)
+    for packet_index in (8, 17, 27, 39):
+        damaged[packet_positions[packet_index] : packet_positions[packet_index] + 2] = (
+            b"\0\0"
+        )
+    raw = aligned_file(bytes(damaged), clip(opus_packets()))
+    path = tmp_path / "damaged-and-one-good.dat"
+    path.write_bytes(raw)
+    context = cast(
+        JobContext,
+        SimpleNamespace(cancelled=False, report=lambda *_args, **_kwargs: None),
+    )
+    selected = enumerate_candidates(tmp_path, context, {}, kinds=audio_formats())
+    assert [(candidate.name, kind.id) for candidate, kind in selected] == [
+        (path.name, "opus-packets")
+    ]
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=namespace,
+            root=tmp_path,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider()),
+        )
+        assert queue.drain(10)
+        scan = queue.snapshot(job).result
+    assert isinstance(scan, ScanResult)
+    assert not scan.complete
+    assert len(scan.segments) == 1
+    assert any(
+        "damaged or misaligned" in failure.detail and "not censored" in failure.detail
+        for failure in scan.failures.values()
+    )
 
 
 def test_mostly_unread_opus_file_keeps_segments_and_marks_scan_incomplete(
