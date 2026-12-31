@@ -221,6 +221,39 @@ def test_default_report_lists_three_required_models_and_optional_tool(
     assert [item.required for item in report.items] == [True, True, True, False]
 
 
+@pytest.mark.parametrize("installed", [False, True])
+def test_unreadable_selection_damages_installed_and_missing_models_without_fetch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, installed: bool
+) -> None:
+    service, calls, manifests, _ = _fixture(tmp_path, monkeypatch)
+    if installed:
+        manifest = manifests[0]
+        service.models.download(
+            manifest, ModelApproval(service.models.request(manifest).artifact_key)
+        )
+        service.models.activate(
+            manifest, ActivationApproval(manifest.model_id, manifest.revision)
+        )
+    calls.clear()
+    selection_file = service.models.root / "active-models.json"
+    selection_file.write_text("{ malformed", encoding="utf-8")
+
+    report = service.report()
+    model_items = report.items[: len(manifests)]
+    assert all(item.state.value == "damaged" for item in model_items)
+    assert all(item.location == selection_file for item in model_items)
+    before = selection_file.read_bytes()
+    result = service.download(report.approve(include_optional=False))
+    assert [item.outcome for item in result.items[: len(manifests)]] == [
+        Outcome.DAMAGED_INSTALL
+    ] * len(manifests)
+    assert all(
+        item.detail == str(selection_file) for item in result.items[: len(manifests)]
+    )
+    assert not calls
+    assert selection_file.read_bytes() == before
+
+
 def test_cancel_keeps_finished_item_and_removes_staging(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

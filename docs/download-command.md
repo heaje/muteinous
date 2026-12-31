@@ -33,10 +33,14 @@ bad arguments; 130 means Ctrl+C.
 An installed check is a quick inventory and size check. Same-size corruption is
 found when that model is next verified for use. A damaged installed copy is
 reported with its folder, not repaired or deleted; delete the folder yourself
-and run the command again. A different selected revision is reported, but
-there is no model update or notification flow. The optional audio tool can
-fail or be omitted without blocking required models; locating an existing
-vgmstream copy is not offered. This command has only been tested with synthetic
+and run the command again. If the model selection file, `active-models.json`,
+cannot be read, every model is reported as damaged with that file's path and no
+model is downloaded; delete the file and run the command again. Installed
+models are kept and are selected again after approval. A different selected
+revision is reported, but there is no model update or notification flow. The
+optional audio tool can fail or be omitted without blocking required models;
+locating an existing vgmstream copy is not offered. This command has only been
+tested with synthetic
 files and a fake transport; no real model or tool download was run. There is no
 application screen yet: screen work is on hold pending design #485, so issue
 #458 remains open.

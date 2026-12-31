@@ -189,6 +189,7 @@ class DownloadService:
 
     def report(self) -> Report:
         items: list[DownloadItem] = []
+        selection_unreadable = self.models.selection_unreadable()
         purposes = {
             "recognizer-cpu": "Finds and transcribes speech",
             "aligner": "Times each recognized word",
@@ -203,6 +204,11 @@ class DownloadService:
             request = self.models.request(manifest)
             state = self.models.state(manifest)
             selected = self.models.selected(manifest)
+            location = (
+                self.models.root / "active-models.json"
+                if selection_unreadable
+                else self.models.location(manifest)
+            )
             items.append(
                 DownloadItem(
                     request.artifact_key,
@@ -219,7 +225,7 @@ class DownloadService:
                     request.total_bytes,
                     True,
                     state,
-                    self.models.location(manifest),
+                    location,
                     " ".join(selected) if selected else None,
                     manifest,
                 )

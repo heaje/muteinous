@@ -168,7 +168,17 @@ class ModelStore:
             return None
         return selection[0], selection[1]
 
+    def selection_unreadable(self) -> bool:
+        """Whether the active-model selection file exists but cannot be read."""
+        try:
+            self._read_active()
+        except SetupBlocker:
+            return True
+        return False
+
     def state(self, manifest: ModelManifest) -> InstallState:
+        if self.selection_unreadable():
+            return InstallState.DAMAGED
         location = self.location(manifest)
         if not location.exists():
             return InstallState.ABSENT
