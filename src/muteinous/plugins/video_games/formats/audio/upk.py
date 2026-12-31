@@ -48,7 +48,7 @@ class UPKSound(Sound):
     data_size: int = field(kw_only=True)
 
 
-def _matches(head: bytes) -> bool:
+def matches_upk_head(head: bytes) -> bool:
     return (
         len(head) >= 8 and head[:4] == TAG and struct.unpack_from("<i", head, 4)[0] > 0
     )
@@ -134,7 +134,9 @@ def _properties(
     return tuple(blocks)
 
 
-def _layout(package: Package, stream: BinaryIO, export: Export) -> tuple[int, int, int]:
+def export_audio_layout(
+    package: Package, stream: BinaryIO, export: Export
+) -> tuple[int, int, int]:
     layouts = (package.version >= 633, package.version < 633)
     error: Exception | None = None
     for byte_enum in layouts:
@@ -155,7 +157,7 @@ def _object_name(package: Package, index: int, number: int) -> str:
     return f"{name}_{number - 1}" if number else name
 
 
-def _reference_name(package: Package, ref: int) -> str:
+def export_reference_name(package: Package, ref: int) -> str:
     if ref > 0:
         if ref > len(package.exports):
             raise MalformedFormat("Unreal export reference is out of range")
@@ -169,7 +171,7 @@ def _reference_name(package: Package, ref: int) -> str:
     return "Class"
 
 
-def _key(package: Package, index: int) -> str:
+def export_key(package: Package, index: int) -> str:
     names: list[str] = []
     seen: set[int] = set()
     identity_chars = 0
@@ -186,7 +188,7 @@ def _key(package: Package, index: int) -> str:
         names.append(name)
         current = item.outer
         if current < 0:
-            name = _reference_name(package, current)
+            name = export_reference_name(package, current)
             identity_chars += len(name) + bool(names)
             if identity_chars > MAX_IDENTITY_CHARS:
                 raise UnsupportedFormat("Unreal sound path exceeds supported limit")
@@ -218,7 +220,7 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
                 raise ReadCancelled("Unreal package read cancelled")
             fallback_key = f"export_{index}"
             try:
-                class_name = _reference_name(package, export.class_index)
+                class_name = export_reference_name(package, export.class_index)
             except (MalformedFormat, UnsupportedFormat) as error:
                 sound_export_count += 1
                 if sound_export_count > MAX_SOUND_EXPORTS:
@@ -235,14 +237,16 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
                     "Unreal package has more sounds than the supported limit"
                 )
             try:
-                key = _key(package, index)
+                key = export_key(package, index)
             except MalformedFormat as error:
                 problems.append(SoundProblem(fallback_key, error))
                 continue
             try:
                 if key.rsplit(".", 1)[-1].startswith("Default__"):
                     continue
-                flags, data_size, data_offset = _layout(package, stream, export)
+                flags, data_size, data_offset = export_audio_layout(
+                    package, stream, export
+                )
                 if flags & 0x01:
                     owner, separator, path = key.partition(".")
                     references.append(
@@ -354,7 +358,7 @@ def upk_format(limits: AudioLimits = DEFAULT_LIMITS) -> AudioFormat:
         "upk",
         frozenset({".upk", ".pcc"}),
         8,
-        _matches,
+        matches_upk_head,
         unsupported,
         sounds=listing,
         open_sound=open_sound,

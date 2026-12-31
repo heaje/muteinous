@@ -13,13 +13,13 @@ from muteinous.core.audio.pcm import PCMFormat
 from muteinous.core.filtering.audio_edits import AudioInstruction
 from muteinous.plugins.video_games.formats.audio.upk import (
     MAX_SOUND_EXPORTS,
-    TAG,
-    _key,
-    _layout,
-    _reference_name,
+    export_audio_layout,
+    export_key,
+    export_reference_name,
+    matches_upk_head,
 )
 from muteinous.plugins.video_games.formats.audio.wwise_copies import CopyProblem
-from muteinous.plugins.video_games.formats.containers.upk import read_package
+from muteinous.plugins.video_games.formats.containers.upk import Package, read_package
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
@@ -94,11 +94,7 @@ def index_upk(
                 size = stream.tell()
                 stream.seek(0)
                 head = stream.read(8)
-                if (
-                    len(head) < 8
-                    or head[:4] != TAG
-                    or int.from_bytes(head[4:8], "little", signed=True) <= 0
-                ):
+                if not matches_upk_head(head):
                     continue
                 try:
                     package = read_package(stream, size, cancelled=cancelled)
@@ -109,17 +105,21 @@ def index_upk(
                     for index, export in enumerate(package.exports):
                         _check(cancelled)
                         try:
-                            class_name = _reference_name(package, export.class_index)
+                            class_name = export_reference_name(
+                                package, export.class_index
+                            )
                         except MalformedFormat, UnsupportedFormat:
                             unchecked.add(path)
                             continue
                         if class_name != "SoundNodeWave":
                             continue
                         try:
-                            key = _key(package, index)
+                            key = export_key(package, index)
                             if key.rsplit(".", 1)[-1].startswith("Default__"):
                                 continue
-                            flags, amount, offset = _layout(package, stream, export)
+                            flags, amount, offset = export_audio_layout(
+                                package, stream, export
+                            )
                             if flags & 0x01 or flags & 0x20 or amount <= 0:
                                 continue
                             if flags & (0x02 | 0x10 | 0x80):
@@ -142,12 +142,26 @@ def index_upk(
     return UpkIndex(tuple(sounds), tuple(sorted(unchecked)))
 
 
-def _digest(stream: BinaryIO, package: object, offset: int, size: int) -> bytes:
+def _digest(stream: BinaryIO, package: Package, offset: int, size: int) -> bytes:
     hasher = blake3()
     position = 0
     while position < size:
         amount = min(_BLOCK, size - position)
-        block = package.read(stream, offset + position, amount)  # type: ignore[attr-defined]
+        block = package.read(stream, offset + position, amount)
+        if len(block) != amount:
+            raise OSError("short Unreal sound read")
+        hasher.update(block)
+        position += amount
+    return hasher.digest()
+
+
+def _digest_file_range(stream: BinaryIO, offset: int, size: int) -> bytes:
+    hasher = blake3()
+    position = 0
+    while position < size:
+        amount = min(_BLOCK, size - position)
+        stream.seek(offset + position)
+        block = stream.read(amount)
         if len(block) != amount:
             raise OSError("short Unreal sound read")
         hasher.update(block)
@@ -161,6 +175,7 @@ def plan_upk_copies(
     paths: Callable[[str], Path],
     *,
     cancelled: Callable[[], bool] | None = None,
+    digests: dict[tuple[str, int, int], bytes] | None = None,
 ) -> UpkPlan:
     if index.unchecked:
         return UpkPlan({}, {}, {key: CopyProblem.UNCHECKED for key in targets}, {})
@@ -181,18 +196,29 @@ def plan_upk_copies(
         target_sizes.add(sound.size)
         if sound.compressed:
             problems[target_id] = CopyProblem.COMPRESSED
-    digest_cache: dict[tuple[str, int, int], bytes] = {}
+    digest_cache = digests if digests is not None else {}
+    packages: dict[str, Package] = {}
 
     def ident(sound: UpkSound) -> tuple[int, bytes]:
         location = (sound.path, sound.offset, sound.size)
         if location not in digest_cache:
+            _check(cancelled)
             with paths(sound.path).open("rb") as stream:
-                package = read_package(
-                    stream, paths(sound.path).stat().st_size, cancelled=cancelled
-                )
-                digest_cache[location] = _digest(
-                    stream, package, sound.offset, sound.size
-                )
+                if sound.compressed:
+                    package = packages.get(sound.path)
+                    if package is None:
+                        stream.seek(0, 2)
+                        package = read_package(
+                            stream, stream.tell(), cancelled=cancelled
+                        )
+                        packages[sound.path] = package
+                    digest_cache[location] = _digest(
+                        stream, package, sound.offset, sound.size
+                    )
+                else:
+                    digest_cache[location] = _digest_file_range(
+                        stream, sound.offset, sound.size
+                    )
         return sound.size, digest_cache[location]
 
     target_groups: dict[tuple[int, bytes], list[str]] = {}

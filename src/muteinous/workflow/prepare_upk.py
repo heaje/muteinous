@@ -72,6 +72,7 @@ def upk_checker(
     indexed = False
     cached_index: UpkIndex | None = None
     sizes: dict[str, int] = {}
+    digests: dict[tuple[str, int, int], bytes] = {}
 
     def check(targets: Mapping[str, UpkTarget]) -> UpkCheck:
         nonlocal view, indexed, cached_index
@@ -87,6 +88,7 @@ def upk_checker(
             targets,
             lambda relative: view.path(Path(relative)),
             cancelled=cancelled,
+            digests=digests,
         )
         return UpkCheck(
             plan.problems,

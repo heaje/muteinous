@@ -62,6 +62,24 @@ def test_identical_packages_share_edit_and_receive_patch(tmp_path: Path) -> None
     assert len(plan.patches["a.pcc"]) == len(plan.patches["b.upk"]) == 1
 
 
+def test_uncompressed_digest_cache_is_reused_between_plans(tmp_path: Path) -> None:
+    ogg, pcm, instruction = _setup(tmp_path)
+    package = tmp_path / "source.pcc"
+    package.write_bytes(build_upk(ogg))
+    index = index_upk((("source.pcc", package),))
+    targets = {"target": UpkTarget("source.pcc", "Wave", pcm, instruction)}
+    digests: dict[tuple[str, int, int], bytes] = {}
+    plan_upk_copies(index, targets, lambda _: package, digests=digests)
+    assert len(digests) == 1
+    plan = plan_upk_copies(
+        index,
+        targets,
+        lambda _: pytest.fail("cached digest should not reopen the source"),
+        digests=digests,
+    )
+    assert not plan.problems
+
+
 def test_writer_preserves_package_and_lists_decodable_replacement(
     tmp_path: Path,
 ) -> None:
