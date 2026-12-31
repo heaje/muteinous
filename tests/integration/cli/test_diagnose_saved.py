@@ -67,7 +67,6 @@ def _setup(
     monkeypatch.setattr(
         workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipeline
     )
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     folder = tmp_path / "synthetic-installation"
     folder.mkdir()
     write_wav(folder / "synthetic.wav", data=bytes(32000))
@@ -151,11 +150,15 @@ def test_unsupported_filesystem_does_not_create_results(
     del installed_fake_judge
     _setup(tmp_path, monkeypatch)
     folder = tmp_path / "synthetic-installation"
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: False)
+    monkeypatch.setattr(
+        workflow_service, "saved_results_problem", lambda _root: "test volume refused."
+    )
 
     assert main(_run(folder, tmp_path)) == 0
     assert not (tmp_path / "app" / "results").exists()
-    assert "Results are not saved on this system." in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "Results are not saved on this system." in output
+    assert "test volume refused." in output
 
 
 def test_filtering_reuses_decisions_without_loading_judge_and_edit_basis_stays_unchanged(
@@ -440,7 +443,6 @@ def test_choice_id_validation_and_conflicts_are_argparse_errors(
     monkeypatch: pytest.MonkeyPatch,
     arguments: list[str],
 ) -> None:
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     with pytest.raises(SystemExit) as raised:
         main([str(tmp_path / "game"), *arguments])
     assert raised.value.code == 2
@@ -453,10 +455,14 @@ def test_choice_option_requires_saved_results_before_work(
 ) -> None:
     folder = tmp_path / "game"
     folder.mkdir()
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: False)
+    monkeypatch.setattr(
+        workflow_service, "saved_results_problem", lambda _root: "test volume refused."
+    )
 
     assert main([str(folder), "--keep", "0123456789ab"]) == 2
-    assert "require saved-results support" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "require saved-results support" in output
+    assert "test volume refused." in output
 
 
 def test_keep_choice_applies_now_and_on_later_run(
@@ -587,7 +593,6 @@ def test_invalid_choice_arguments_create_no_results_or_override_store(
     monkeypatch: pytest.MonkeyPatch,
     arguments: list[str],
 ) -> None:
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     with pytest.raises(SystemExit) as raised:
         main(
             [

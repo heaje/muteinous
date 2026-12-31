@@ -429,7 +429,6 @@ def _review_with_untimed_line(
         "speech_analysis_signature",
         lambda *_args, **_kwargs: pipe.signature,
     )
-    monkeypatch.setattr(workflow_service, "supports_saved_results", lambda _root: True)
     factory = cast(
         Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
         getattr(shared.installed_fake_judge, "__wrapped__"),

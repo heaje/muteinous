@@ -189,5 +189,14 @@ jobs:
           task build-oozextract-linux
           task test-oozextract-linux
 
+      - name: Enable ext4 write barriers for portability tests
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # Hosted Ubuntu runners disable barriers on root, which the volume guard rejects.
+          findmnt -no FSTYPE,OPTIONS /
+          sudo mount -o remount,barrier=1 /
+          findmnt -no FSTYPE,OPTIONS /
+
       - name: Portable pytest subset
         run: task test -- -m portable -n 2

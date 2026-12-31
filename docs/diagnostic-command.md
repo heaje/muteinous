@@ -18,7 +18,16 @@ KEY-derived names, when available, are printed as `Sound <segment id>: name=<nam
 
 ## Saved results
 
-Saved results are enabled only on Windows when the app root is on a local fixed NTFS drive. Elsewhere, no results are saved and `--censor`, `--keep` and `--reset` are refused with exit status 2.
+Saved results require a supported local app-root volume. Windows allows local
+fixed NTFS only; UNC/network, removable, exFAT, FAT32, and ReFS are refused.
+Linux requires ext4 on a non-removable disk (including disks under LUKS, LVM,
+or RAID), without `nobarrier` or `barrier=0`; detection needs `/proc` and
+`/sys`. tmpfs, XFS, btrfs, ZFS, ext2/3, FAT/exFAT, NTFS, FUSE, network, and
+overlay filesystems are refused. macOS requires local, non-removable APFS;
+HFS+, FAT/exFAT, NTFS, and network volumes are refused. XFS, btrfs, and HFS+
+are refused because they are untested, not because they are known unsafe.
+When refused, results are not saved, the diagnostic says why, and `--censor`,
+`--keep`, and `--reset` are refused with exit status 2.
 
 The command saves scan results, speech results, judge decisions, the last complete required-edit record and contextual choices. Saved scans contain sound identifiers and source fingerprints. Result bundles are under `<app root>/results`; choices are in `<app root>/contextual-overrides.json`. **Saved speech results contain recognized dialogue (transcripts), so do not publish the results folder.** To discard saved results and choices, delete both paths above; this affects every scanned folder using that app root.
 

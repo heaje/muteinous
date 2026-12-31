@@ -257,12 +257,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     with WorkflowService(app_root, models_root, tools_root) as service:
         if choices.changes and not service.durable:
-            print("Contextual choices require saved-results support on this system.")
+            print(
+                "Contextual choices require saved-results support on this system. "
+                + (service.saved_results_problem or "")
+            )
             return 2
         if service.durable:
             print(f"Saved results: {app_root / 'results'}")
         else:
-            print("Results are not saved on this system.")
+            print(
+                "Results are not saved on this system. "
+                + (service.saved_results_problem or "")
+            )
 
         try:
             session = service.open(folder)

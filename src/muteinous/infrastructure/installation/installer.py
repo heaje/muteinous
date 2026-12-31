@@ -392,7 +392,13 @@ class Installer:
         root: Path, app_root: Path, installations: Path, folder: Path
     ) -> None:
         originals = folder / "originals"
-        for directory in (originals, folder, installations, app_root):
+        for directory in (
+            originals,
+            folder,
+            installations,
+            app_root,
+            app_root.parent,
+        ):
             durable_files.sync_directory(directory)
 
     @staticmethod
