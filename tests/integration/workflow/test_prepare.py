@@ -1,9 +1,7 @@
 """Pure preparation-scope contract checks."""
 
-import hashlib
 import io
 import os
-import platform
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -510,6 +508,7 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
         + 1200 * np.sin(2 * np.pi * 990 * time)
         + rng.normal(0, 180, len(time))
     )
+    samples *= ((time >= 0.2) & (time < 0.78)) | ((time >= 1.0) & (time < 1.6))
     output = io.BytesIO()
     container = av.open(output, mode="w", format="ogg")
     stream: Any = container.add_stream("libopus", rate=sample_rate)
@@ -589,68 +588,44 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
             source_audio = decode(original)
             installed_audio = decode(installed)
 
-            def ogg_packets(data: bytes) -> list[tuple[int, str]]:
-                packets: list[tuple[int, str]] = []
-                packet = bytearray()
-                offset = 0
-                while offset < len(data):
-                    segment_count = data[offset + 26]
-                    lacing_start = offset + 27
-                    lacing = data[lacing_start : lacing_start + segment_count]
-                    payload_start = lacing_start + segment_count
-                    payload_offset = payload_start
-                    for size in lacing:
-                        packet.extend(data[payload_offset : payload_offset + size])
-                        payload_offset += size
-                        if size < 255:
-                            packets.append(
-                                (
-                                    len(packet),
-                                    f"0x{packet[0]:02x}" if packet else "empty",
-                                )
-                            )
-                            packet.clear()
-                    offset = payload_offset
-                return packets
-
-            def rms_100ms(audio: np.ndarray) -> str:
-                return ",".join(
-                    f"{float(np.sqrt(np.mean(audio[start : start + sample_rate // 10] ** 2))):.8g}"
-                    for start in range(0, len(audio), sample_rate // 10)
-                )
-
             line_preview = review.preview.line(segment.id)
             assert line_preview.audio is not None
             assert line_preview.audio.instruction is not None
-            diag = "\n".join(
-                (
-                    f"ranges={prepared.lines[0].ranges!r}",
-                    f"pcm={prepared.lines[0].pcm!r}",
-                    f"cuts={line_preview.audio.instruction.cuts!r}",
-                    f"audio_lengths source={len(source_audio)} "
-                    f"installed={len(installed_audio)}",
-                    f"rms_100ms_source={rms_100ms(source_audio)}",
-                    f"rms_100ms_installed={rms_100ms(installed_audio)}",
-                    f"ogg_packets_original={ogg_packets(original)!r}",
-                    f"ogg_packets_installed={ogg_packets(installed)!r}",
-                    f"sha256_original={hashlib.sha256(original).hexdigest()}",
-                    f"av_version={av.__version__} "
-                    f"processor={platform.processor()!r} "
-                    f"machine={platform.machine()!r}",
-                )
-            )
-            raise AssertionError(diag)
+            instruction = line_preview.audio.instruction
+            assert len(prepared.lines[0].ranges) == len(instruction.cuts)
 
-            def rms(audio: np.ndarray, start: float, end: float) -> float:
-                interval = audio[int(start * sample_rate) : int(end * sample_rate)]
+            def rms(audio: np.ndarray, start: int, end: int) -> float:
+                interval = audio[start:end]
                 return float(np.sqrt(np.mean(interval**2)))
 
-            assert rms(source_audio, 0.4, 0.6) > 0.05
-            assert rms(installed_audio, 0.4, 0.6) < 0.01
-            source_after = rms(source_audio, 1.35, 1.55)
-            installed_after = rms(installed_audio, 1.35, 1.55)
-            assert source_after > 0.05
-            assert installed_after > 0.05
+            for cut in instruction.cuts:
+                start = int(cut.word_start * sample_rate)
+                end = int(cut.word_end * sample_rate)
+                assert rms(source_audio, start, end) > 0.05
+                assert rms(installed_audio, start, end) < 0.01
+
+            edge_allowance = sample_rate * 15 // 1000
+            block_size = sample_rate // 50
+            for start in range(0, len(source_audio) - block_size + 1, block_size):
+                end = start + block_size
+                if any(
+                    start < cut_end + edge_allowance
+                    and end > cut_start - edge_allowance
+                    for cut_start, cut_end in prepared.lines[0].ranges
+                ):
+                    continue
+                source_block = source_audio[start:end]
+                installed_block = installed_audio[start:end]
+                source_level = rms(source_block, 0, len(source_block))
+                if source_level < 0.01:
+                    continue
+                installed_level = rms(installed_block, 0, len(installed_block))
+                assert 0.5 <= installed_level / source_level <= 2.0
+                noise = source_block - installed_block
+                snr = 10 * np.log10(
+                    np.mean(source_block**2) / max(np.mean(noise**2), 1e-20)
+                )
+                assert snr > 10
             report = installer.restore(session.folder)
             assert report.complete
             assert source.read_bytes() == original
