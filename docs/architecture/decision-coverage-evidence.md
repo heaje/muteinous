@@ -306,7 +306,7 @@ the initial 1 MiB name probe, checks other native-class exports beside an ordina
 SoundWave, and preserves a listed sound while separately reporting an unreadable
 `*SoundWave` export. The `<package>::<Class>` failure key makes the archive
 unchecked for copy-safe writing. Codec name indices are computed once per package,
-and the legacy reader revision is 6. How subclasses are identified and the counting
+and #512 raised the shared reader revision to 6. How subclasses are identified and the counting
 rules are agent-session choices. Still not covered: a differently named subclass
 whose audio cannot be read; more than one sound per package; arbitrary-class
 subclass checks when `.uexp` exceeds applicable limits; and tables beyond 16 MiB
