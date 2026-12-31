@@ -50,12 +50,17 @@ were changed by another program or have no saved original, the default is to
 refuse. `--leave-changed` restores the other files and leaves those files
 untouched. Scan again before the next apply: restore does not keep file times.
 
-Only loose PCM WAV and Ogg Opus silence can be installed. Opus packets near the
-cuts are re-encoded; see the [Ogg/Opus writing limits](ogg-wavc-scanning.md#writing-censored-ogg-opus).
+Only loose PCM/ADPCM WAV, Ogg Opus, and MP3 silence can be installed. Only the
+censored parts change; ADPCM blocks and MP3 frames around cuts are re-encoded
+once because they are lossy. MP3 headers/side information and reservoir bytes
+holding audio change only around cuts; frame sizes remain fixed and other
+bytes are preserved. The MP3 LAME tag's music checksum is recomputed when the source checksum is valid; otherwise, the tag is left unchanged.
+Unsupported WAV encodings, MP3 inside WAV, subsounds, and styles other than
+silence are refused.
 Scanning and speech analysis always cover the whole folder; selection does not
 limit scanning to chosen files. This command has only been tested with
-synthetic files. No real installation, game acceptance or playback has been
-verified. There is no user interface.
+synthetic files. No real game audio, listening test, or game acceptance has
+been verified. There is no user interface.
 
 Exit status: 0 means the operation completed; 1 means refused, blocked,
 declined, failed or needs attention; 2 means bad arguments, unknown selector,

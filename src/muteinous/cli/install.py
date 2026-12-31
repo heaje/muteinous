@@ -57,7 +57,7 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM WAV or Ogg Opus file"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Opus, or MP3 file"
         case _:
             assert_never(reason)
 
