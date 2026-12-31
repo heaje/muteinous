@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import struct
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -241,7 +241,7 @@ def _rewrite(
 def _collect_ranges(
     blocks: Iterator[bytes],
     pcm: PCMFormat,
-    ranges: list[tuple[int, int]],
+    ranges: Sequence[tuple[int, int]],
     cancelled: Callable[[], bool] | None,
 ) -> list[np.ndarray]:
     """Collect requested frame ranges while consuming a PCM stream once."""
@@ -343,6 +343,87 @@ def _verification_word_range(cut: Any, pcm: PCMFormat) -> tuple[int, int]:
     return start, end
 
 
+def _verify_outside_audio(
+    source_blocks: Iterator[bytes],
+    staged_blocks: Iterator[bytes],
+    pcm: PCMFormat,
+    ranges: Sequence[tuple[int, int]],
+    cancelled: Callable[[], bool] | None,
+) -> None:
+    """Compare audible source audio outside codec-smearing allowances."""
+    block_frames = pcm.rate // 50
+    allowance = pcm.rate * 15 // 1000
+    source_pending = np.empty((0, pcm.channels), dtype=np.float32)
+    staged_pending = np.empty((0, pcm.channels), dtype=np.float32)
+    position = 0
+    source_done = staged_done = False
+    while not (source_done and staged_done):
+        _check(cancelled)
+        try:
+            source_data = next(source_blocks)
+        except StopIteration:
+            source_done = True
+            source_data = b""
+        try:
+            staged_data = next(staged_blocks)
+        except StopIteration:
+            staged_done = True
+            staged_data = b""
+        if source_done != staged_done or len(source_data) != len(staged_data):
+            raise MalformedFormat("Decoded source and staged audio lengths differ")
+        if source_data:
+            source_pending = np.concatenate(
+                (
+                    source_pending,
+                    np.frombuffer(source_data, dtype="<f4").reshape(-1, pcm.channels),
+                )
+            )
+            staged_pending = np.concatenate(
+                (
+                    staged_pending,
+                    np.frombuffer(staged_data, dtype="<f4").reshape(-1, pcm.channels),
+                )
+            )
+        while len(source_pending) >= block_frames:
+            _check(cancelled)
+            source_values = source_pending[:block_frames]
+            staged_values = staged_pending[:block_frames]
+            end = position + block_frames
+            position = end
+            source_pending = source_pending[block_frames:]
+            staged_pending = staged_pending[block_frames:]
+            if any(
+                position - block_frames < stop + allowance
+                and position > start - allowance
+                for start, stop in ranges
+            ):
+                continue
+            source_level = float(np.sqrt(np.mean(source_values**2)))
+            if source_level < 0.001:
+                continue
+            staged_level = float(np.sqrt(np.mean(staged_values**2)))
+            if not 0.1 <= staged_level / source_level <= 4.0:
+                raise MalformedFormat(
+                    "Staged Opus changed an audible level outside the edit windows"
+                )
+    if source_pending.size or staged_pending.size:
+        if source_pending.shape != staged_pending.shape:
+            raise MalformedFormat("Decoded source and staged audio lengths differ")
+        # The terminal partial block is checked under the same bounds.
+        if not any(
+            position < stop + allowance
+            and position + len(source_pending) > start - allowance
+            for start, stop in ranges
+        ):
+            source_level = float(np.sqrt(np.mean(source_pending**2)))
+            if source_level >= 0.001:
+                staged_level = float(np.sqrt(np.mean(staged_pending**2)))
+                if not 0.1 <= staged_level / source_level <= 4.0:
+                    raise MalformedFormat(
+                        "Staged Opus changed an audible level outside the edit windows"
+                    )
+
+
 def write_censored_opus(
     source: Path,
     staged: Path,
@@ -432,12 +513,12 @@ def write_censored_opus(
                     encoder.layout = "mono" if channels == 1 else "stereo"
                     encoder.format = "flt"
                     encoder.bit_rate = max(
-                        64000 * channels if config >= 16 else 6000,
+                        64000 * channels if config >= 16 else 32000,
                         min(256000 * channels, 2 * average_rate),
                     )
                     encoder.options = {
                         "frame_duration": f"{duration / 48:g}",
-                        "application": "voip" if config < 16 else "audio",
+                        "application": "audio",
                         "vbr": "on",
                         "dtx": "1",
                     }
@@ -581,6 +662,13 @@ def write_censored_opus(
                                 raise MalformedFormat(
                                     "Staged Opus did not sufficiently silence a cut"
                                 )
+                        _verify_outside_audio(
+                            iter(reader.blocks()),
+                            iter(staged_reader.blocks()),
+                            pcm,
+                            ranges,
+                            cancelled,
+                        )
                     finally:
                         staged_reader.close()
                 return OpusWriteResult(output_fingerprint.fingerprint(), ranges)

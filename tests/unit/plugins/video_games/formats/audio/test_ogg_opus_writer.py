@@ -5,7 +5,7 @@ import struct
 import zlib
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import av
 import numpy as np
@@ -18,11 +18,13 @@ from muteinous.infrastructure.sources.fingerprints import fingerprint_file
 from muteinous.infrastructure.sources.validity import StaleSourceEvidenceError
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceFingerprint
+from muteinous.plugins.video_games.formats.audio import ogg_opus_writer
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg_opus_writer import (
     write_censored_opus,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
 )
@@ -525,6 +527,58 @@ def test_nonzero_opus_head_gain_is_preserved_and_decodes(tmp_path: Path) -> None
     staged_audio = _decode(staged.read_bytes())
     assert _quality(source_audio, staged_audio, cut)[0] < 0.03
     assert _quality(source_audio, staged_audio, cut)[2] > 15
+
+
+@pytest.mark.parametrize("damage_start", (2.0, 1.7))
+def test_rejects_outside_audio_damage_and_removes_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage_start: float
+) -> None:
+    data, _ = _synthetic_ogg()
+    source, staged, info = _write_inputs(tmp_path, data)
+    cut = CensorSpan(1.2, 1.3, 1.5, 1.6)
+    encoder = av.CodecContext.create("libopus", "w")
+    encoder.sample_rate = info.rate
+    encoder.layout = "mono"
+    encoder.format = "flt"
+    encoder.bit_rate = 64000
+    encoder.options = {"application": "audio", "frame_duration": "20", "dtx": "0"}
+    encoder.open()
+    silent_packets = []
+    for index in range(5):
+        frame = av.AudioFrame.from_ndarray(
+            np.zeros((1, 960), dtype=np.float32), format="fltp", layout="mono"
+        )
+        frame.sample_rate = info.rate
+        frame.pts = index * 960
+        frame.time_base = Fraction(1, info.rate)
+        silent_packets.extend(encoder.encode(frame))
+    silent_packets.extend(encoder.encode(None))
+    silent_packet = bytes(silent_packets[-1])
+    real_rewrite = cast(Any, ogg_opus_writer)._rewrite
+
+    def damage_packets(
+        packets: list[bytes], pages: list[Any], changed: dict[int, bytes]
+    ) -> bytes:
+        durations = [_samples_per_packet(packet) for packet in packets[2:]]
+        target = next(
+            index
+            for index, (position, _) in enumerate(_positions(durations))
+            if position >= int(damage_start * info.rate)
+        )
+        for packet_index in range(target, target + 5):
+            changed[packet_index + 2] = silent_packet
+        return cast(bytes, real_rewrite(packets, pages, changed))
+
+    monkeypatch.setattr(cast(Any, ogg_opus_writer), "_rewrite", damage_packets)
+    with pytest.raises(MalformedFormat, match="outside the edit windows"):
+        write_censored_opus(
+            source,
+            staged,
+            _instruction(info, (cut,)),
+            fingerprint=fingerprint_file(source),
+            pcm=info,
+        )
+    assert not staged.exists()
 
 
 def test_writer_rejects_vorbis_stale_source_and_non_silence_without_stage(
