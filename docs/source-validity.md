@@ -181,7 +181,7 @@ Native-format candidate discovery and decoding belong to the [installation scan]
 
 ### Shared source reopening for previews
 
-For preview reads, a shared block fully hashes each container source on first use against scan evidence, checks later metadata and every consumed byte against block-local digests, and re-hashes sources used at least twice when the block closes successfully. A same-size, same-mtime change to bytes not re-read is found only at close, and not at all if undone before close. Speech analysis shares helper code from `scanning/reopen.py` (proof building, sound lookup, and reader selection), but not the shared block or `SourceSession`; its per-job caches and checks are unchanged. See [shared archive verification in the preview service](preview-service.md#safe-preview-and-suggestions).
+For preview reads, a shared block fully hashes each container source on first use against scan evidence, checks later metadata and every consumed byte against block-local digests, and re-hashes sources used at least twice when the block closes successfully. For a source used at least twice, a same-size, same-mtime change to bytes not re-read is found only at close, and not at all if undone before close. Speech analysis shares helper code from `scanning/reopen.py` (proof building, sound lookup, and reader selection), but not the shared block or `SourceSession`; its per-job caches and checks are unchanged. See [shared archive verification in the preview service](preview-service.md#safe-preview-and-suggestions).
 
 ## Follow-up benchmark and advisory recheck (2026-11-26)
 

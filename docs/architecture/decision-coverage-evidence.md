@@ -1047,13 +1047,14 @@ shared within the block, with at most one unused temporary-data listing kept;
 compressed BIF sounds are read from their decompressed copy. Failed or
 interrupted preview runs remove files written during that run, while a killed
 process can leave files unchecked. This is not an atomic snapshot: same-size,
-same-mtime changes to unread bytes can be noticed only at close, and an undone
-change is not detected.
+same-mtime changes to unread bytes in a source used at least twice can be
+noticed only at close, and an undone change is not detected. For a single-use
+source, such a change is not detected, as before.
 
 Synthetic [original-provider unit tests](../../tests/unit/plugins/video_games/test_originals.py)
 cover loose-source verification and scratch cleanup, shared listing reuse and
 release, metadata changes, changed consumed bytes, changed unused bytes found
-at close, and compressed-BIF listing release. Synthetic
+at close for a repeated source, and compressed-BIF listing release. Synthetic
 [preview-writer unit tests](../../tests/unit/cli/test_filtering_report.py)
 cover refusal of partial output, cleanup after a final source-check failure or
 interruption, and preservation of existing files. Existing
@@ -1063,4 +1064,5 @@ changes, alongside successful speech processing.
 
 Not verified: real installations, native Linux/macOS behavior outside CI, or
 real-world speed. This evidence does not establish an atomic source snapshot or
-detect an unread-byte change that is reverted before block close.
+detect an unread-byte change in a repeated source that is reverted before block
+close.
