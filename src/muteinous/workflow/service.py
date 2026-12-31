@@ -1415,6 +1415,7 @@ class GameSession:
             )
             if compared == ():
                 p3a_lines: dict[str, tuple[str, str]] = {}
+                p3a_destinations: dict[str, str] = {}
                 for line in prepared.lines:
                     parts = p3a_parts(
                         line.segment_id,
@@ -1422,6 +1423,7 @@ class GameSession:
                     )
                     if parts is not None:
                         p3a_lines[line.segment_id] = parts
+                        p3a_destinations[line.segment_id] = line.destination
                 if p3a_lines:
                     checked = mod_checker(self.folder, self.service.app_root)(p3a_lines)
                     for sid, parts in p3a_lines.items():
@@ -1439,11 +1441,8 @@ class GameSession:
                         expected_destination = (
                             parts[0] if sid in checked.rewrites else checked.destination
                         )
-                        line = next(
-                            item for item in prepared.lines if item.segment_id == sid
-                        )
                         if expected_destination is None or (
-                            expected_destination != line.destination
+                            expected_destination != p3a_destinations[sid]
                         ):
                             return PrepareRefusal(RefusalKind.GAME_CHANGED)
                 routes = prepared_vpk_routes(
