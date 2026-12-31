@@ -40,6 +40,7 @@ from tests.integration.workflow import test_prepare as prepare_helpers
 from tests.integration.workflow import test_service as helpers
 from tests.support.scanning import write_wav
 from tests.support.speech import speech_pipeline
+from tests.support.vorbis import assert_censored_vorbis, long_stereo_vorbis
 
 pytestmark = pytest.mark.portable
 
@@ -71,7 +72,7 @@ def _opus() -> bytes:
 
 
 def _setup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, vorbis: bool = False
 ) -> tuple[WorkflowService, GameSession, Review, Path]:
     folder = tmp_path / "synthetic-installation"
     folder.mkdir()
@@ -81,12 +82,22 @@ def _setup(
     opus_data = _opus()
     archive = folder / "voice.zip"
     with zipfile.ZipFile(archive, "w") as output:
-        for name, data, method in (
+        entries = [
             ("voice.wav", wav_path.read_bytes(), zipfile.ZIP_DEFLATED),
             ("voice.opus", opus_data, zipfile.ZIP_STORED),
             ("excluded.wav", wav_path.read_bytes(), zipfile.ZIP_STORED),
             ("readme.txt", b"unchanged", zipfile.ZIP_STORED),
-        ):
+        ]
+        if vorbis:
+            stream = long_stereo_vorbis()
+            entries.extend(
+                (
+                    ("deflated.ogg", stream, zipfile.ZIP_DEFLATED),
+                    ("stored.ogg", stream, zipfile.ZIP_STORED),
+                    ("excluded.ogg", stream, zipfile.ZIP_STORED),
+                )
+            )
+        for name, data, method in entries:
             info = zipfile.ZipInfo(name, (2020, 1, 1, 0, 0, 0))
             info.compress_type = method
             output.writestr(info, data)
@@ -224,6 +235,50 @@ def test_zip_prepare_replaces_archive_and_restore_is_byte_exact(
         service.close()
 
 
+def test_zip_vorbis_entries_install_and_restore_byte_exact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service, session, review, archive = _setup(tmp_path, monkeypatch, vorbis=True)
+    original = archive.read_bytes()
+    source_data = long_stereo_vorbis()
+    try:
+        excluded = {
+            "zip:voice.zip::excluded.ogg",
+            "zip:voice.zip::voice.wav",
+            "zip:voice.zip::voice.opus",
+        }
+        prepared = session.prepare(review, exclude=frozenset(excluded))
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            with (
+                zipfile.ZipFile(io.BytesIO(original)) as before,
+                zipfile.ZipFile(archive) as after,
+            ):
+                assert after.read("excluded.ogg") == before.read("excluded.ogg")
+                assert after.read("readme.txt") == before.read("readme.txt")
+                assert after.read("voice.wav") == before.read("voice.wav")
+                assert after.read("voice.opus") == before.read("voice.opus")
+                for name in ("deflated.ogg", "stored.ogg"):
+                    line = next(
+                        item
+                        for item in prepared.lines
+                        if item.segment_id == f"zip:voice.zip::{name}"
+                    )
+                    assert_censored_vorbis(source_data, after.read(name), line.ranges)
+            assert installer.restore(session.folder).complete
+            assert archive.read_bytes() == original
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
 def test_signed_zip_refuses_and_cleans_staging(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -249,6 +304,11 @@ def test_zip_parts_rejects_nested_and_non_audio_ids() -> None:
     assert zip_parts("zip:voice.zip::a.bin", "other") is None
     assert zip_parts("zip:voice.zip::a.wem", "opus") is None
     assert zip_parts("zip:voice.zip::bank.bnk::17", "opus") is None
+    assert zip_parts("zip:voice.zip::voice.ogg", "vorbis") == (
+        "voice.zip",
+        "voice.ogg",
+    )
+    assert zip_parts("zip:voice.zip::bank.bnk::17", "vorbis") is None
 
 
 def test_zip_scope_classifies_supported_and_unsupported_encodings(

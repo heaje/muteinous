@@ -14,7 +14,7 @@ def zip_parts(segment_id: str, native_encoding: str) -> tuple[str, str] | None:
     supported = (
         native_encoding.startswith("wav-pcm-")
         or native_encoding.startswith("wav-extensible-pcm-")
-        or native_encoding in ("wav-ms-adpcm", "wav-ima-adpcm", "opus", "mp3")
+        or native_encoding in ("wav-ms-adpcm", "wav-ima-adpcm", "opus", "mp3", "vorbis")
     )
     if not supported or (
         native_encoding == "opus" and entry.casefold().endswith(".wem")

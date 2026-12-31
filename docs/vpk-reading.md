@@ -71,8 +71,9 @@ entry data fails only the affected sound.
 
 ## Writing censored audio back
 
-Preparation can write supported direct audio entries using the existing audio
-writers. It first checks whether the game's `gameinfo.txt` search paths show a
+Preparation can write supported direct audio entries, Ogg Vorbis included,
+using the existing audio writers. It first checks whether the game's
+`gameinfo.txt` search paths show a
 `*/custom/*` wildcard for the relevant game path ID before the archive. When
 that route is established, the censored file is added at
 `custom/muteinous/<entry path>` and the VPK is left untouched. If no shared

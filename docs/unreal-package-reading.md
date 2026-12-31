@@ -150,8 +150,8 @@ A sound in a compressed package is refused because recompression could move
 contents. An identical sound copy that cannot be changed with it is refused.
 If any Unreal package in the folder cannot be read or may hold audio the app
 cannot read, every UE3 line is refused; this can make a whole game's UE3 lines
-unwritable. The refusal reason is shown. UE4 `.pak` files, IoStore, and ZIP,
-VPK, and P3A audio remain unwritable.
+unwritable. The refusal reason is shown. IoStore audio and P3A Vorbis remain
+unwritable.
 
 Tests use synthetic packages only. No game acceptance is verified; a game
 checking package content hashes may reject or ignore the changed package, and
