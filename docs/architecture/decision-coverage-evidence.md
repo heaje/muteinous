@@ -300,7 +300,8 @@ read sounds in `.umap` level files and in SoundWave subclasses whose audio is in
 already supported layout (Ogg Vorbis or UE4 Opus), and report a subclass whose class
 name ends in `SoundWave` whose audio cannot be read. This supersedes the statement
 above that unread packages are reported only when the tables show an export of the
-engine's SoundWave class. This change raises the inspection limit to 16 MiB after
+engine's SoundWave class. [PR #512](https://github.com/heaje/muteinous/pull/512)
+raises the inspection limit to 16 MiB after
 the initial 1 MiB name probe, checks other native-class exports beside an ordinary
 SoundWave, and preserves a listed sound while separately reporting an unreadable
 `*SoundWave` export. The `<package>::<Class>` failure key makes the archive
@@ -310,8 +311,8 @@ rules are agent-session choices. Still not covered: a differently named subclass
 whose audio cannot be read; more than one sound per package; arbitrary-class
 subclass checks when `.uexp` exceeds applicable limits; and tables beyond 16 MiB
 or uninterpretable. IoStore is unchanged. The earlier PR #427 read-only samples
-of installed games found no real example; **no installed game was checked for
-this change**. For packages over 1 MiB, if the first 1 MiB names none of
+of installed games found no real example; **no installed game was checked
+for PR #512**. For packages over 1 MiB, if the first 1 MiB names none of
 `SoundWave`, `OGG`, or `OPUS`, the remainder is not read and the package is
 neither listed nor reported.
 
