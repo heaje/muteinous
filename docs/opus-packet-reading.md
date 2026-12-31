@@ -93,7 +93,8 @@ No new dependency was added.
 The reader does not write files back. The constant-TOC and one-frame rules skip
 clips from encoders that change mode mid-clip or pack several frames per
 packet. Clips shorter than eight packets are skipped: that is under 40 ms at
-5 ms frames and under 160 ms at 20 ms frames.
+5 ms frames and under 160 ms at 20 ms frames. Skipped clips are reported only
+as described above.
 
 The installation scan job, speech-analysis job, and `muteinous diagnose` use
 this reader. No app screen does.
@@ -108,11 +109,10 @@ its application to this format, coverage calculation, message wording, 256 MiB
 floor and ignoring identical-packet runs remain implementation choices. The
 below-half threshold is conservative against the prior aggregate evidence:
 ordinary voice files were about 95% covered, while the two mostly-unread files
-were only 4% and 14% covered before ADPCM reading.
-new reporting thresholds and recognition condition are implementation choices,
-not maintainer decisions. Raising `READER_REVISION` causes saved scans to be
-listed again. No
-other architecture decision or D-number changed.
+were only 4% and 14% covered before ADPCM reading. The new reporting thresholds
+and recognition condition are implementation choices, not maintainer decisions.
+Raising `READER_REVISION` causes saved scans to be listed again. No other
+architecture decision or D-number changed.
 
 ## Synthetic skipped-data measurements
 
@@ -150,24 +150,28 @@ implementation:
 | Half clips, half random | 0.6915 s | 0.6669 s | 1 | mostly-unread |
 | Half clips, half quiet PCM | 1.7881 s | 1.1053 s | 1 | mostly-unread |
 
-Confirmation on 1 MiB windows was timed warm, three calls per input. The added
-long-chain cases exercise a 10,000-packet later clip and a long identical-packet
-chain following one valid clip:
+Confirmation on 1 MiB windows was timed warm, three calls per input, with the
+final reader. The PCM case is seeded stereo Gaussian noise (standard deviation
+12); the int16 case repeats `[-3, -1, 0, 1, 2, 4, 7]`. The dense chain uses
+96-byte TOC-`0xF8` packets; the final two cases use varied 96-byte packets and
+one complete 10,000-packet clip, with the last case followed by a long
+identical-packet chain. Each call returned false:
 
 | Window | Seconds (three runs) |
 | --- | --- |
-| Zeros | 0.0122, 0.0124, 0.0112 |
-| Seeded random | 0.0421, 0.0147, 0.0187 |
-| Quiet stereo PCM | 0.0136, 0.0109, 0.0114 |
-| Small int16 table | 0.0098, 0.0098, 0.0114 |
-| Unterminated dense packet chain | 0.1270, 0.1266, 0.1254 |
-| Junk plus one later 10,000-packet valid clip | 0.0083, 0.0079, 0.0080 |
-| Junk plus one valid clip and long identical chain | 0.0149, 0.0177, 0.0113 |
+| Zeros | 0.0041, 0.0040, 0.0040 |
+| Seeded random | 0.0066, 0.0065, 0.0064 |
+| Quiet stereo PCM | 0.0055, 0.0056, 0.0056 |
+| Small int16 table | 0.0050, 0.0050, 0.0050 |
+| Unterminated dense packet chain | 0.0052, 0.0051, 0.0051 |
+| Junk plus one later 10,000-packet valid clip | 0.0082, 0.0083, 0.0085 |
+| Junk plus one valid clip and long identical chain | 0.0105, 0.0104, 0.0103 |
 
 Warm enumeration of two unclaimed sparse 256 MiB files (512 MiB total) took
-0.019, 0.011 and 0.011 s with confirmation enabled, versus 0.002 s each with
-`unclaimed_confirm_size=None`; neither mode selected a file. This is a small
-synthetic warm-cache folder, not representative installation-wide evidence.
+0.0183, 0.0100 and 0.0101 s with confirmation enabled, versus 0.0012, 0.0011
+and 0.0011 s with `unclaimed_confirm_size=None`; neither mode selected a file.
+These are final-reader timings for a small synthetic warm-cache folder, not
+representative installation-wide evidence.
 
 ## Earlier Opus-only evidence (superseded for current coverage)
 

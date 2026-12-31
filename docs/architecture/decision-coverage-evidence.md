@@ -838,8 +838,14 @@ sounds and padding is also reported as a scan failure. Fragments under eight
 packets that are not complete aligned short clips, single- and two-packet
 clips, short clips with a changing TOC byte or an exact TOC not used by a read
 clip, unaligned short clips, unknown configurations under 32 packets, and
-invalid packet lengths remain unreported. A scan saved before
-this change reuses an unchanged file without listing it again. See the
+invalid packet lengths remain unreported. `READER_REVISION` was raised to 6,
+so saved scans are not reused and unchanged files are listed again. See the
+[reading guide](../opus-packet-reading.md),
+[reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
+[synthetic packet builder](../../tests/support/opus_packets.py), [unit
+tests](../../tests/unit/plugins/video_games/formats/audio/test_opus_packets.py),
+and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_opus_packets.py).
+
 On 64 MiB synthetic cases, 32-packet and eight-packet rules each had zero
 false reports across 74 input families/configurations per read-TOC setting
 (`0xF8` and `0xE8`). The exact-TOC short rule had two false reports at a
@@ -848,12 +854,6 @@ was selected. The inputs covered seeded random bytes, an int16 table, and PCM
 Gaussian noise at three channel counts, eight standard deviations, and three
 DC offsets, with 256-byte silence gaps every 4 KiB. Full measurements are in
 the [reading guide](../opus-packet-reading.md#synthetic-skipped-data-measurements).
-See the
-[reading guide](../opus-packet-reading.md),
-[reader](../../src/muteinous/plugins/video_games/formats/audio/opus_packets.py),
-[synthetic packet builder](../../tests/support/opus_packets.py), [unit
-tests](../../tests/unit/plugins/video_games/formats/audio/test_opus_packets.py),
-and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_opus_packets.py).
 
 Segment IDs for both formats are `opus-packets:<path>::<offset>`; Opus IDs are
 unchanged. The data has no IDs, and offsets do not depend on discovery order. A

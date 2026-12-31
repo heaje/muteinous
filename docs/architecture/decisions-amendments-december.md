@@ -856,8 +856,6 @@ The maintainer's decision, relayed by the supervising agent session and also rec
 
 **Implementation choices, not decided by the maintainer:** only whole blocks are kept (the incomplete last block is dropped, up to 65,536 sample values); in a short stream, blocks whose bits are all in the file are kept, with the one-zero-byte allowance applying only to the declared final block; no minimum share of the declared length is required beyond one whole block, so “slightly” is not enforced by a threshold; invalid codes fully inside the file remain damage, while invalid codes requiring bits past the file mark short data; this applies to raw ACM only (WAVC is unchanged); reader revision 4 to 5 so saved scans and speech from revision 4 are not reused.
 
-**Not verified:** game acceptance; a game that checks package content hashes may reject or ignore a changed package, and the app cannot know whether it does; files produced by libvorbis; or silence behavior with a decoder other than FFmpeg's. Tests use synthetic streams and FFmpeg's decoder only; UE3 package tests are synthetic.
-
 ## Amendment 2026-12-31: report skipped clips in headerless Opus files (#385)
 
 **Status: The maintainer decided on 2026-12-31 to fix this now because skipped
