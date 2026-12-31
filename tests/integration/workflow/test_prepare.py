@@ -41,7 +41,9 @@ from muteinous.infrastructure.persistence.censorship_settings import (
 from muteinous.infrastructure.storage._filesystem import InsufficientSpace
 from muteinous.models.source import SourceFingerprint
 from muteinous.models.speech import WordTiming
+from muteinous.plugins.video_games.formats.audio.mp3 import MP3_FORMAT
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
+from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
 from muteinous.plugins.video_games.formats.errors import UnsupportedFormat
 from muteinous.workflow import prepare as prepare_module
@@ -165,6 +167,13 @@ def test_blocked_lines_and_exclusions(
         scope = scope_of(unsupported)
         assert not isinstance(scope, PrepareRefusal)
         assert scope.blocked == (BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)),)
+        for encoding in ("wav-ms-adpcm", "wav-ima-adpcm"):
+            metadata = dict(review.scan.audio)
+            metadata[sid] = replace(metadata[sid], native_encoding=encoding)
+            supported = replace(review, scan=replace(review.scan, audio=metadata))
+            accepted = scope_of(supported)
+            assert not isinstance(accepted, PrepareRefusal)
+            assert sid in accepted.changing
         assert scope_of(review, frozenset({"unknown-id"})) == PrepareRefusal(
             RefusalKind.UNKNOWN_LINE, detail="unknown-id"
         )
@@ -397,6 +406,14 @@ class _FixedRangeAligner(FakeAligner):
         return tuple(WordTiming(word, 0.4, 0.6) for word in words)
 
 
+class _EarlyRangeAligner(FakeAligner):
+    def align(
+        self, samples: Samples, words: tuple[str, ...], cancelled: Cancelled
+    ) -> tuple[WordTiming, ...]:
+        del samples, cancelled
+        return tuple(WordTiming(word, 0.0, 0.1) for word in words)
+
+
 class _UntimedWhenPositive(FakeAligner):
     """Leaves words untimed only in clips above zero; the other clip is timed."""
 
@@ -624,6 +641,153 @@ def test_prepared_opus_install_is_quiet_and_restore_returns_original(
                     np.mean(source_block**2) / max(np.mean(noise**2), 1e-20)
                 )
                 assert snr > 10
+            report = installer.restore(session.folder)
+            assert report.complete
+            assert source.read_bytes() == original
+        finally:
+            prepared.close()
+    finally:
+        service.close()
+
+
+@pytest.mark.parametrize(
+    ("codec", "container_format", "rate"),
+    (
+        ("adpcm_ms", "wav", 22050),
+        ("adpcm_ima_wav", "wav", 22050),
+        ("libmp3lame", "mp3", 44100),
+    ),
+)
+def test_prepared_lossy_audio_install_is_quiet_and_restore_returns_original(
+    codec: str,
+    container_format: str,
+    rate: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    duration = 1.6
+    frame_samples = 1152 if codec == "libmp3lame" else 1024
+    sample_count = int(rate * duration) // frame_samples * frame_samples
+    time = np.arange(sample_count, dtype=np.float64) / rate
+    samples = 9000 * np.sin(2 * np.pi * 330 * time) + 2400 * np.sin(
+        2 * np.pi * 660 * time
+    )
+    output = io.BytesIO()
+    container = av.open(output, mode="w", format=container_format)
+    stream: Any = container.add_stream(codec, rate=rate)
+    stream.layout = "mono"
+    if codec == "libmp3lame":
+        stream.bit_rate = 128000
+        frame_format = "fltp"
+    else:
+        stream.codec_context.options = {"block_size": "512"}
+        frame_format = "s16p" if codec == "adpcm_ima_wav" else "s16"
+    for offset in range(0, sample_count, frame_samples):
+        section = samples[offset : offset + frame_samples]
+        if frame_format == "fltp":
+            array = (section / 32768).astype(np.float32).reshape(1, -1)
+        else:
+            array = np.clip(section, -32768, 32767).astype(np.int16).reshape(1, -1)
+        frame = av.AudioFrame.from_ndarray(array, format=frame_format, layout="mono")
+        frame.sample_rate = rate
+        frame.pts = offset
+        frame.time_base = Fraction(1, rate)
+        for packet in stream.encode(frame):
+            container.mux(packet)
+    for packet in stream.encode(None):
+        container.mux(packet)
+    container.close()
+
+    pipe = speech_pipeline(_LongBitchRecognizer(), _EarlyRangeAligner())
+    monkeypatch.setattr(
+        workflow_service,
+        "plan_speech_analysis",
+        lambda _store: SpeechPlan("fake", (), pipe.signature),
+    )
+    monkeypatch.setattr(
+        workflow_service, "build_speech_pipeline", lambda *_args, **_kwargs: pipe
+    )
+    monkeypatch.setattr(
+        workflow_service,
+        "speech_analysis_signature",
+        lambda *_args, **_kwargs: pipe.signature,
+    )
+    folder = tmp_path / "synthetic-installation"
+    folder.mkdir()
+    (folder / "synthetic.exe").write_bytes(b"synthetic program")
+    suffix = ".mp3" if codec == "libmp3lame" else ".wav"
+    source = folder / f"synthetic{suffix}"
+    source.write_bytes(output.getvalue())
+    factory = cast(
+        Callable[[Path, pytest.MonkeyPatch], JudgeAdapter],
+        getattr(shared.installed_fake_judge, "__wrapped__"),
+    )
+    adapter = factory(tmp_path, monkeypatch)
+    monkeypatch.setattr(workflow_service, "phi4_mini_adapter", lambda: adapter)
+    service, session = helpers._open(tmp_path)
+    original = source.read_bytes()
+    try:
+        review = session.scan()
+        assert review.preview is not None
+        assert review.stamp is not None
+        assert review.speech is not None
+        segment = review.scan.segments[0]
+        assert (
+            segment.id
+            == f"{'mp3' if codec == 'libmp3lame' else 'wav'}:synthetic{suffix}"
+        )
+        expected_encoding = (
+            "mp3"
+            if codec == "libmp3lame"
+            else ("wav-ms-adpcm" if codec == "adpcm_ms" else "wav-ima-adpcm")
+        )
+        assert review.scan.audio[segment.id].native_encoding == expected_encoding
+        prepared = session.prepare(review)
+        assert isinstance(prepared, PreparedInstall)
+        try:
+            assert len(prepared.plan.operations) == 1
+            staged = prepared.plan.operations[0].staged
+            assert staged.suffix == suffix
+            assert staged.stat().st_size == len(original)
+
+            def decode(data: bytes) -> np.ndarray:
+                reader = (MP3_FORMAT if codec == "libmp3lame" else WAV_FORMAT).open(
+                    io.BytesIO(data), len(data)
+                )
+                try:
+                    dtype = "<f4" if codec == "libmp3lame" else "<i2"
+                    return np.concatenate(
+                        [
+                            np.frombuffer(block, dtype=dtype).reshape(-1, 1)
+                            for block in reader.blocks()
+                        ]
+                    )
+                finally:
+                    reader.close()
+
+            before, after = decode(original), decode(staged.read_bytes())
+            pcm = review.scan.audio[segment.id].pcm
+            assert len(before) == len(after) == pcm.frames
+            line_audio = review.preview.line(segment.id).audio
+            assert line_audio is not None and line_audio.instruction is not None
+            cut = line_audio.instruction.cuts[0]
+            start = int(cut.word_start * rate)
+            end = int(np.ceil(cut.word_end * rate))
+            if codec != "libmp3lame":
+                before = before.astype(np.float32) / 32768
+                after = after.astype(np.float32) / 32768
+            before_rms = float(np.sqrt(np.mean(before[start:end] ** 2)))
+            after_rms = float(np.sqrt(np.mean(after[start:end] ** 2)))
+            assert before_rms > 0.05
+            assert after_rms < 0.05 * before_rms
+
+            installer = make_installer(service.app_root)
+            installer.apply(
+                session.folder,
+                prepared.plan,
+                confirmed=(ConfirmationKind.UNPROVEN_LOADING,),
+            )
+            assert source.stat().st_size == len(original)
             report = installer.restore(session.folder)
             assert report.complete
             assert source.read_bytes() == original

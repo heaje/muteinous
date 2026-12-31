@@ -52,7 +52,7 @@ If the volume is refused, the service can run without saving results.
 ## Prepare step
 
 `GameSession.prepare(review, exclude=..., cancelled=...)` turns a reviewed scope
-into staged censored loose PCM WAV or loose Ogg Opus files and an install plan.
+into staged censored loose PCM/ADPCM WAV, loose Ogg Opus, or loose MP3 files and an install plan.
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
 final freshness check.
@@ -61,8 +61,9 @@ final freshness check.
   change, lines that block, and warnings from `scope_of`. An unreadable game
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
-  is unaligned or undecided, or would change and is not a loose, uncompressed
-  PCM WAV or loose Ogg Opus. Any blocking line refuses preparation
+  is unaligned or undecided, or would change and is not a loose PCM/ADPCM WAV,
+  loose Ogg Opus, or loose MP3. Sub-sounds and other encodings are refused.
+  Any blocking line refuses preparation
   (`LINES_BLOCKED`) until it is resolved or left out.
   Language that is unverified, or that language rules leave out, is a warning
   and does not block.
@@ -94,9 +95,12 @@ final freshness check.
   files by size and modification time; `Installer.apply` additionally verifies
   the content of every file the plan replaces.
 
-Limits: only loose PCM WAV or Ogg Opus files and silence censorship are
-prepared. For Opus, only packets near the cuts are re-encoded; see the
-[Ogg/Opus writing limits](ogg-wavc-scanning.md#writing-censored-ogg-opus).
-Scanning and speech analysis cover the whole folder, without a file filter.
-There is a developer command but no user interface; real-game acceptance and
-playback remain unverified.
+Limits: only loose PCM/ADPCM WAV, Ogg Opus, or MP3 files and silence censorship
+are prepared. Only censored parts change; ADPCM blocks and MP3 frames around
+cuts are re-encoded once because both formats are lossy, and nearby Opus
+packets are re-encoded. MP3 headers/side information and reservoir bytes
+holding audio change only around cuts; frame sizes remain fixed and other
+bytes are preserved. The MP3 LAME tag's music checksum is not recomputed.
+Unsupported WAV encodings, MP3 inside WAV, subsounds, and non-silence styles
+are refused. Synthetic tests only: no real game audio, listening test, or game
+acceptance has been verified.

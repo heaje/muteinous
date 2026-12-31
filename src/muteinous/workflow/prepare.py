@@ -35,6 +35,10 @@ from muteinous.infrastructure.storage.space import (
 )
 from muteinous.infrastructure.storage.staging import Staging, StagingArea
 from muteinous.models.source import SourceAssetId, SourceFingerprint
+from muteinous.plugins.video_games.formats.audio.adpcm_wav_writer import (
+    write_censored_adpcm_wav,
+)
+from muteinous.plugins.video_games.formats.audio.mp3_writer import write_censored_mp3
 from muteinous.plugins.video_games.formats.audio.ogg_opus_writer import (
     write_censored_opus,
 )
@@ -251,7 +255,12 @@ def scope_of(
                 or encoding.startswith("wav-extensible-pcm-")
             )
             is_opus = sid.startswith("ogg:") and encoding == "opus"
-            if not (is_wav or is_opus) or "::" in sid:
+            is_adpcm = sid.startswith("wav:") and encoding in (
+                "wav-ms-adpcm",
+                "wav-ima-adpcm",
+            )
+            is_mp3 = sid.startswith("mp3:") and encoding == "mp3"
+            if not (is_wav or is_opus or is_adpcm or is_mp3) or "::" in sid:
                 blocked.append(BlockedLine(sid, (LineBlock.UNSUPPORTED_FORMAT,)))
                 continue
             changing.append(sid)
@@ -402,6 +411,10 @@ def write_prepared(
             if cancelled():
                 raise ReadCancelled("Preparation cancelled")
             is_opus = sid.startswith("ogg:")
+            is_adpcm = sid.startswith("wav:") and review.scan.audio[
+                sid
+            ].native_encoding in ("wav-ms-adpcm", "wav-ima-adpcm")
+            is_mp3 = sid.startswith("mp3:")
             relative = sid.partition(":")[2]
             asset = SourceAssetId(relative)
             line_audio = preview.line(sid).audio
@@ -409,7 +422,8 @@ def write_prepared(
             instruction = line_audio.instruction
             pcm = review.scan.audio[sid].pcm
             fingerprint = review.scan.fingerprints[asset]
-            staged = payload / f"{index:06d}{'.opus' if is_opus else '.wav'}"
+            suffix = ".opus" if is_opus else ".mp3" if is_mp3 else ".wav"
+            staged = payload / f"{index:06d}{suffix}"
             try:
                 source = view.path(Path(relative))
                 if is_opus:
@@ -423,6 +437,26 @@ def write_prepared(
                     )
                     result = write_result.staged
                     ranges = write_result.ranges
+                elif is_adpcm:
+                    result = write_censored_adpcm_wav(
+                        source,
+                        staged,
+                        instruction,
+                        fingerprint=fingerprint,
+                        pcm=pcm,
+                        cancelled=cancelled,
+                    )
+                    ranges = span_frames(pcm, instruction.cuts)
+                elif is_mp3:
+                    result = write_censored_mp3(
+                        source,
+                        staged,
+                        instruction,
+                        fingerprint=fingerprint,
+                        pcm=pcm,
+                        cancelled=cancelled,
+                    )
+                    ranges = span_frames(pcm, instruction.cuts)
                 else:
                     result = write_censored_wav(
                         source,

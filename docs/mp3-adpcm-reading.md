@@ -10,9 +10,27 @@ The reader uses frame boundaries rather than FFmpeg's file demuxer. It accepts I
 
 WAV reading additionally supports MS ADPCM with the standard coefficient table, IMA ADPCM, MP3 and ATRAC9 with the standard `.at9` extensible GUID. MS ADPCM, IMA ADPCM and MP3 support one or two channels; ATRAC9 supports its standard 1, 2, 4, 6 and 8 channel layouts. ADPCM output uses the `fact` count when present; a count that differs from decoded capacity by a block or more is refused. ATRAC9 uses `fact` for total samples and delay. MP3-in-WAV ignores `fact` and emits every decoded sample, including encoder delay and padding unless a LAME/Lavf/Lavc gapless extension supplies trim metadata. ADPCM has no checksum, so corrupted data can decode to incorrect audio. ATRAC9 has no encoder here: synthetic fixtures verify reader plumbing and frame counts, not sample correctness. Existing other WAV encodings continue through the existing reader. Wwise-specific `fmt ` layouts are claimed first by the [Wwise reader](wwise-reading.md).
 
+## Writing censored ADPCM WAV and MP3
+
+Preparation supports standalone MS/IMA ADPCM WAV and loose MP3 only; MP3
+inside WAV, other compressed WAV encodings, subsounds, and non-silence styles
+are refused. Only censored ADPCM blocks or nearby MP3 frames change; the
+lossy blocks/frames are re-encoded once. For MP3, frame headers and side
+information change in frames around a cut, along with bit-reservoir bytes
+holding their audio data, which can reside in a few earlier frames. Every
+frame keeps its size; a file whose new data does not fit at any bitrate is
+refused. At very low bitrates (about 16 kbit/s and below), noise-like audio may
+be refused by the staged check. The sample count and file size are kept for
+both formats. MP3 frames with up to two frames of margin on each side of a cut
+are re-encoded. The MP3 LAME tag's music checksum is not recomputed. Writers:
+[ADPCM WAV](../src/muteinous/plugins/video_games/formats/audio/adpcm_wav_writer.py)
+and [MP3](../src/muteinous/plugins/video_games/formats/audio/mp3_writer.py).
+Synthetic verification only: no real game audio, listening test, or game
+acceptance has been verified.
+
 ## Limits
 
-Decoding uses an in-process native decoder. A native decoder crash ends the application and job queue; the job cannot catch it, as with [Ogg and WAVC](ogg-wavc-scanning.md#limits-and-verification). Sources are read only. This does not write audio, video soundtracks or archives. No game-specific knowledge or file naming is required.
+Decoding uses an in-process native decoder. A native decoder crash ends the application and job queue; the job cannot catch it, as with [Ogg and WAVC](ogg-wavc-scanning.md#limits-and-verification). The reader is read-only; writing is covered above. Video soundtracks and archives are not written. No game-specific knowledge or file naming is required.
 
 MP3, MS/IMA ADPCM and ATRAC9 use the existing PyAV `av` 19.1.0 dependency. Patent position is unverified; no patent research was done. The [2026-12-24 residual-risk acceptance](architecture/decisions-amendments-december.md#amendment-2026-12-24-accept-residual-licensing-risk-of-the-bundled-pyav-wheel-140) accepts codec patent risk, but is not patent research or clearance.
 
