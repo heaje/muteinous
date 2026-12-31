@@ -51,6 +51,7 @@ from muteinous.infrastructure.installation.plan import (
     validate_plan,
 )
 from muteinous.infrastructure.installation.results import (
+    BlockKind,
     ConfirmationKind,
     GuardReport,
     GuardWarning,
@@ -634,6 +635,11 @@ class Installer:
                 if manifest is None:
                     raise InstallationError("No installation manifest exists.")
                 assessment = assess_restore(root, self.system, manifest)
+                if any(
+                    block.kind is BlockKind.FOLDER_UNREADABLE
+                    for block in assessment.report.blocks
+                ):
+                    return assessment.report
                 statuses = self._classify(root, app_root, manifest)
                 destinations = tuple(
                     record.destination

@@ -346,12 +346,24 @@ def assess_restore(root: Path, system: GameSystem, manifest: Manifest) -> Assess
     running = running_block(root, system, tuple(programs.values()), {})
     if running:
         blocks.append(running)
-    if survey.unreadable:
+    relevant: set[str] = {"."}
+    for relative in (
+        *(record.destination for record in manifest.files),
+        *manifest.created_directories,
+    ):
+        parts = relative.split("/")
+        relevant.update(
+            "/".join(parts[:length]).casefold() for length in range(1, len(parts) + 1)
+        )
+    unreadable = tuple(
+        path for path in survey.unreadable if path.casefold() in relevant
+    )
+    if unreadable:
         blocks.append(
             Block(
                 BlockKind.FOLDER_UNREADABLE,
-                "Some game files or folders could not be read.",
-                survey.unreadable,
+                "A game folder or file that restore needs could not be read.",
+                tuple(sorted(unreadable, key=str.casefold)),
             )
         )
     return Assessment(GuardReport(tuple(blocks)), tuple(programs.values()))
@@ -366,19 +378,35 @@ def installation_warning(
     if manifest.state == "restored":
         return None
     survey = survey_game(root)
-    if not survey.unreadable:
-        managed = {item.destination.casefold() for item in manifest.files}
-        stamped = _stamp_map(manifest.program_files)
-        current = {
-            item.path.casefold(): item
-            for item in survey.programs
-            if item.path.casefold() not in managed
-        }
-        for key in stamped.keys() | current.keys():
-            if not _same_stamp(stamped.get(key), current.get(key)):
-                item = current.get(key) or stamped.get(key)
-                if item is not None:
-                    changed.add(item.path)
+    unreadable = tuple(path.casefold().rstrip("/") for path in survey.unreadable)
+    managed = {item.destination.casefold() for item in manifest.files}
+    stamped = _stamp_map(manifest.program_files)
+    current = {
+        item.path.casefold(): item
+        for item in survey.programs
+        if item.path.casefold() not in managed
+        and not any(
+            path == "."
+            or item.path.casefold() == path
+            or item.path.casefold().startswith(f"{path}/")
+            for path in unreadable
+        )
+    }
+    comparable = {
+        key: item
+        for key, item in stamped.items()
+        if not any(
+            path == "."
+            or item.path.casefold() == path
+            or item.path.casefold().startswith(f"{path}/")
+            for path in unreadable
+        )
+    }
+    for key in comparable.keys() | current.keys():
+        if not _same_stamp(comparable.get(key), current.get(key)):
+            item = current.get(key) or comparable.get(key)
+            if item is not None:
+                changed.add(item.path)
     if not changed:
         return None
     return GuardWarning(

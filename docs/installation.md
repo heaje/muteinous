@@ -42,10 +42,13 @@ other filesystem metadata.
 ## Installation checks
 
 Apply and restore block when the game is running or its state is unknown.
-Both also block on an unsupported system or drive, an unreadable folder, or
-files that need administrator rights, are read-only, or are in use. A game
-folder that needs administrator rights stops with a message. Muteinous does not
-raise its own rights.
+Both also block on an unsupported system or drive and files or parent folders
+that need administrator rights, are read-only, or are in use. Apply blocks if
+any game folder cannot be read. Restore blocks only when a destination it needs
+to change, its parent, or a recorded created directory cannot be read. An
+unrelated unreadable folder does not block restore. A game folder that needs
+administrator rights stops with a message. Muteinous does not raise its own
+rights.
 
 Apply also blocks when files changed since the scan. It asks for confirmation
 when it finds anti-cheat components or cannot prove that the game loads changed

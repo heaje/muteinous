@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -12,6 +14,7 @@ from muteinous.infrastructure.installation.errors import (
     RestoreBlocked,
 )
 from muteinous.infrastructure.installation.installer import Installer
+from muteinous.infrastructure.installation.manifest import load_manifest
 from muteinous.infrastructure.installation.results import (
     BlockKind,
     ConfirmationKind,
@@ -281,6 +284,122 @@ def test_restore_access_checks_only_writable_managed_destinations(
     assert BlockKind.ADMINISTRATOR_RIGHTS in _kinds(blocked.check_restore(game))
     with pytest.raises(InstallBlocked):
         blocked.restore(game)
+
+
+def test_unrelated_unreadable_folder_does_not_block_restore_or_fake_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    installer = Installer(tmp_path / "app", system=FakeSystem())
+    installer.apply(game, make_plan(game, tmp_path / "stage", add=False))
+    unreadable = game / "protected-launcher"
+    unreadable.mkdir()
+    original_scandir = os.scandir
+
+    def guarded_scandir(
+        path: str | os.PathLike[str],
+    ) -> Any:
+        if Path(path).resolve() == unreadable.resolve():
+            raise PermissionError(path)
+        return original_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", guarded_scandir)
+
+    assert not any(
+        item.kind is WarningKind.GAME_UPDATED_SINCE_INSTALL
+        for item in installer.check_restore(game).warnings
+    )
+    assert not any(
+        item.kind is WarningKind.GAME_UPDATED_SINCE_INSTALL
+        for item in installer.verify(game).warnings
+    )
+    assert installer.restore(game).complete
+
+
+def test_unreadable_destination_parent_blocks_restore_even_leaving_changed_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    installer = Installer(tmp_path / "app", system=FakeSystem())
+    installer.apply(game, make_plan(game, tmp_path / "stage", add=False))
+    target = game / "audio" / "original.bin"
+    manifest_path = installer._manifest_path(tmp_path / "app", game)
+    before_target = target.read_bytes()
+    before_manifest = manifest_path.read_bytes()
+    audio = game / "audio"
+    original_scandir = os.scandir
+
+    def guarded_scandir(
+        path: str | os.PathLike[str],
+    ) -> Any:
+        if Path(path).resolve() == audio.resolve():
+            raise PermissionError(path)
+        return original_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", guarded_scandir)
+
+    report = installer.check_restore(game)
+    assert BlockKind.FOLDER_UNREADABLE in _kinds(report)
+    with pytest.raises(InstallBlocked):
+        installer.restore(game, leave_changed_files=True)
+    assert target.read_bytes() == before_target
+    assert manifest_path.read_bytes() == before_manifest
+    manifest = load_manifest(manifest_path)
+    assert manifest is not None
+    assert manifest.state == "installed"
+
+
+def test_unreadable_folder_does_not_hide_listed_program_updates(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    protected = game / "protected"
+    protected.mkdir()
+    (protected / "hidden.exe").write_bytes(b"initial")
+    (game / "game.exe").write_bytes(b"initial")
+    installer = Installer(tmp_path / "app", system=FakeSystem())
+    installer.apply(game, make_plan(game, tmp_path / "stage", add=False))
+    (game / "game.exe").write_bytes(b"updated executable")
+    original_scandir = os.scandir
+
+    def guarded_scandir(path: str | os.PathLike[str]) -> Any:
+        if Path(path).resolve() == protected.resolve():
+            raise PermissionError(path)
+        return original_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", guarded_scandir)
+    assert any(
+        item.kind is WarningKind.GAME_UPDATED_SINCE_INSTALL
+        for item in installer.check_restore(game).warnings
+    )
+
+
+def test_program_under_unreadable_folder_does_not_create_update_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    game = tmp_path / "game"
+    game.mkdir()
+    protected = game / "protected"
+    protected.mkdir()
+    (protected / "hidden.exe").write_bytes(b"initial")
+    installer = Installer(tmp_path / "app", system=FakeSystem())
+    installer.apply(game, make_plan(game, tmp_path / "stage", add=False))
+    (protected / "hidden.exe").write_bytes(b"updated executable")
+    original_scandir = os.scandir
+
+    def guarded_scandir(path: str | os.PathLike[str]) -> Any:
+        if Path(path).resolve() == protected.resolve():
+            raise PermissionError(path)
+        return original_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", guarded_scandir)
+    assert not any(
+        item.kind is WarningKind.GAME_UPDATED_SINCE_INSTALL
+        for item in installer.check_restore(game).warnings
+    )
 
 
 def test_game_starting_during_apply_marks_recovery_and_restore_recovers(
