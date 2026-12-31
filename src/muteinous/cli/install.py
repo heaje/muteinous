@@ -57,7 +57,7 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus or MP3 file, an Ogg Vorbis sound in an uncompressed Unreal 3 package, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise sound already stored as uncompressed 16-bit PCM, or a PCM/MS ADPCM sound in a loose XACT wave bank"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus or MP3 file, an Ogg Vorbis sound in an uncompressed Unreal 3 package, an Ogg Vorbis sound in an Unreal 4 pak, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise sound already stored as uncompressed 16-bit PCM, or a PCM/MS ADPCM sound in a loose XACT wave bank"
         case LineBlock.OTHER_COPY:
             return "another copy of this sound in the game folder would keep the old words, or a short copy of it in a sound bank cannot be matched to one sound"
         case LineBlock.UNCHECKED_COPIES:
@@ -72,6 +72,10 @@ def _line_reason(reason: LineBlock) -> str:
             return "the archive holding the audio is signed or listed in a signature file, so a changed copy could not be trusted to load"
         case LineBlock.COMPRESSED_PACKAGE:
             return "the sound is in a compressed Unreal package, which cannot be changed without moving its contents"
+        case LineBlock.SIGNED_PAK:
+            return "the game's Unreal paks are signed, so a mod pak would be rejected"
+        case LineBlock.ENCRYPTED_PAK:
+            return "the sound is in an encrypted Unreal pak, which cannot be changed"
         case _:
             assert_never(reason)
 
