@@ -124,11 +124,13 @@ def _relabel(data: bytes, serial: int) -> bytes:
     return bytes(result)
 
 
-@pytest.mark.parametrize("channels", [1, 2])
+@pytest.mark.parametrize(
+    ("channels", "packed_books"), [(1, False), (2, False), (1, True)]
+)
 def test_censors_mixed_block_fixture_and_preserves_outside_audio(
-    tmp_path: Path, channels: int
+    tmp_path: Path, channels: int, packed_books: bool
 ) -> None:
-    data = synthetic_vorbis(channels=channels)
+    data = synthetic_vorbis(channels=channels, packed_books=packed_books)
     duration = _info(data).frames / _info(data).rate
     cut = CensorSpan(0.35, 0.4, min(0.55, duration - 0.2), min(0.65, duration - 0.1))
     source, staged, info, fingerprint = _run(tmp_path, data, (cut,))

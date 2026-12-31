@@ -39,24 +39,34 @@ def _float32(value: float) -> int:
     return (int(value < 0) << 31) | ((exponent - 20 + 788) << 21) | mantissa
 
 
-def _setup(channels: int, short: int, long: int) -> bytes:
+def _setup(channels: int, short: int, long: int, packed_books: bool) -> bytes:
     bits = _Bits()
     bits.put(1, 8)  # two codebooks
     bits.put(0x564342, 24)
     bits.put(1, 16)
     bits.put(2, 24)
     bits.put(0, 1)
-    bits.put(0, 1)
-    for mapping in range(2):
-        bits.put(0, 5)
+    bits.put(int(packed_books), 1)
+    if packed_books:
+        for _ in range(2):
+            bits.put(1, 1)
+            bits.put(0, 5)
+    else:
+        for _ in range(2):
+            bits.put(0, 5)
     bits.put(0, 4)
     bits.put(0x564342, 24)
     bits.put(1, 16)
     bits.put(4, 24)
-    bits.put(0, 1)
-    bits.put(0, 1)
-    for _ in range(4):
-        bits.put(1, 5)
+    bits.put(int(packed_books), 1)
+    if packed_books:
+        bits.put(0, 5)
+        bits.put(0, 3)
+        bits.put(4, 3)
+    else:
+        bits.put(0, 1)
+        for _ in range(4):
+            bits.put(1, 5)
     bits.put(1, 4)
     bits.put(_float32(-1.5), 32)
     bits.put(_float32(1.0), 32)
@@ -162,6 +172,7 @@ def synthetic_vorbis(
     packets_per_page: int = 4,
     max_segments_per_page: int = 255,
     seed: int = 0,
+    packed_books: bool = False,
 ) -> bytes:
     """Return a pure-Python mono/stereo Ogg Vorbis stream with stable payloads."""
     if (
@@ -202,7 +213,7 @@ def synthetic_vorbis(
         + b"\x01"
     )
     rng = random.Random(seed)
-    packets = [ident, comment, _setup(channels, short, long)]
+    packets = [ident, comment, _setup(channels, short, long, packed_books)]
     packets.extend(
         _audio_packet(i, selected, channels, short, long, rng)
         for i in range(len(selected))

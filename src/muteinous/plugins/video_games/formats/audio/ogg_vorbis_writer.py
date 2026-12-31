@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import struct
+from array import array
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import BinaryIO
 
@@ -191,72 +192,67 @@ def _cancel(cancelled: Callable[[], bool] | None) -> None:
         raise ReadCancelled("Ogg Vorbis writing cancelled")
 
 
-def _parse_pages(
+def _pages(
     stream: BinaryIO, size: int, cancelled: Callable[[], bool] | None
-) -> tuple[
-    list[tuple[int, bytes, bytes]],
-    list[tuple[int, bytes, list[tuple[int, int, int]]]],
-]:
-    pages: list[tuple[int, bytes, bytes]] = []
-    packets: list[tuple[int, bytes, list[tuple[int, int, int]]]] = []
-    current = bytearray()
-    packet_length = 0
-    prefix = bytearray()
-    segments: list[tuple[int, int, int]] = []
-    position = packet_index = 0
+) -> Iterator[tuple[bytes, bytes, bytes]]:
+    position = 0
     while position < size:
         _cancel(cancelled)
         stream.seek(position)
         header = stream.read(27)
         if len(header) != 27:
             raise MalformedFormat("Truncated Ogg page")
-        count = header[26]
-        lacing = stream.read(count)
+        lacing = stream.read(header[26])
         payload = stream.read(sum(lacing))
-        if len(lacing) != count or len(payload) != sum(lacing):
+        if len(lacing) != header[26] or len(payload) != sum(lacing):
             raise MalformedFormat("Truncated Ogg page payload")
-        page_end = position + len(header) + count + len(payload)
-        pages.append((position, header, lacing))
+        position += len(header) + len(lacing) + len(payload)
+        yield header, lacing, payload
+    if position != size:
+        raise MalformedFormat("Ogg page extends beyond source size")
+
+
+def _packets(
+    pages: Iterator[tuple[bytes, bytes, bytes]],
+) -> Iterator[bytes]:
+    packet = bytearray()
+    for _, lacing, payload in pages:
         offset = 0
-        for length in lacing:
-            segments.append((len(pages) - 1, offset, length))
-            packet_length += length
-            if packet_index < 3:
-                current.extend(payload[offset : offset + length])
-            elif len(prefix) < 2:
-                prefix.extend(payload[offset : offset + min(length, 2 - len(prefix))])
-            offset += length
-            if length < 255:
-                packets.append(
-                    (
-                        packet_length,
-                        bytes(current[:2]) if packet_index < 3 else bytes(prefix),
-                        segments,
-                    )
-                )
-                current, prefix, segments = bytearray(), bytearray(), []
-                packet_length = 0
-                packet_index += 1
-        position = page_end
-    if packet_length:
+        for amount in lacing:
+            packet.extend(payload[offset : offset + amount])
+            offset += amount
+            if amount < 255:
+                yield bytes(packet)
+                packet.clear()
+    if packet:
         raise MalformedFormat("Incomplete Ogg packet")
-    return pages, packets
 
 
-def _packet_data(
-    stream: BinaryIO,
-    pages: Sequence[tuple[int, bytes, bytes]],
-    segments: Sequence[tuple[int, int, int]],
-) -> bytes:
-    result = bytearray()
-    for page, offset, amount in segments:
-        start, header, lacing = pages[page]
-        stream.seek(start + len(header) + len(lacing) + offset)
-        data = stream.read(amount)
-        if len(data) != amount:
-            raise MalformedFormat("Truncated Ogg packet")
-        result.extend(data)
-    return bytes(result)
+def _compare_pages(
+    source: Iterator[tuple[bytes, bytes, bytes]],
+    staged: Iterator[tuple[bytes, bytes, bytes]],
+) -> None:
+    while True:
+        try:
+            source_page = next(source)
+        except StopIteration:
+            source_page = None
+        try:
+            staged_page = next(staged)
+        except StopIteration:
+            staged_page = None
+        if source_page is None or staged_page is None:
+            if source_page is not staged_page:
+                raise MalformedFormat("Staged Ogg page count changed")
+            return
+        source_header, source_lacing, _ = source_page
+        staged_header, staged_lacing, _ = staged_page
+        if (
+            source_header[:22] != staged_header[:22]
+            or source_header[26:27] != staged_header[26:27]
+            or source_lacing != staged_lacing
+        ):
+            raise MalformedFormat("Staged Ogg page layout changed")
 
 
 def write_censored_vorbis(
@@ -286,30 +282,44 @@ def write_censored_vorbis(
                     raise StaleSourceEvidenceError("Ogg Vorbis PCM format changed")
                 if instruction.style is not AudioStyle.SILENCE:
                     raise UnsupportedFormat("Only silence censorship is supported")
-                stream.seek(0)
-                pages, packets = _parse_pages(stream, size, cancelled)
-                if len(packets) < 4:
-                    raise MalformedFormat("Vorbis stream has no audio packets")
-                headers = []
-                for index in range(3):
-                    length, _, segs = packets[index]
-                    headers.append(_packet_data(stream, pages, segs))
-                    if len(headers[-1]) != length:
-                        raise MalformedFormat("Invalid Vorbis header packet")
+                packets = iter(_packets(_pages(stream, size, cancelled)))
+                try:
+                    headers = [next(packets) for _ in range(3)]
+                except StopIteration as error:
+                    raise MalformedFormat(
+                        "Vorbis stream has no audio packets"
+                    ) from error
+                if any(
+                    not packet.startswith(marker)
+                    for packet, marker in zip(
+                        headers,
+                        (b"\x01vorbis", b"\x03vorbis", b"\x05vorbis"),
+                        strict=True,
+                    )
+                ):
+                    raise MalformedFormat("Invalid Vorbis header sequence")
                 ident = headers[0]
-                if len(ident) != 30 or not ident.startswith(b"\x01vorbis"):
+                if len(ident) != 30:
                     raise MalformedFormat("Invalid Vorbis identification header")
                 channels = ident[11]
                 blockbyte = ident[28]
                 block0, block1 = 1 << (blockbyte & 15), 1 << (blockbyte >> 4)
                 modeflags = _setup(headers[2], channels)
                 mode_count = len(modeflags)
-                packet_modes: list[tuple[int, int]] = []
-                audio = packets[3:]
-                for length, prefix, _ in audio:
+                lengths = array("I")
+                prefixes = bytearray()
+                header_bits_list = array("B")
+                positions = array("q")
+                previous_block = 0
+                try:
+                    packet = next(packets)
+                except StopIteration:
+                    raise MalformedFormat("Vorbis stream has no audio packets")
+                while True:
+                    length = len(packet)
                     if length == 0:
                         raise MalformedFormat("Empty Vorbis audio packet")
-                    bit = _Bits(prefix)
+                    bit = _Bits(packet[:2])
                     if bit.read(1):
                         raise UnsupportedFormat("Invalid Vorbis audio packet type")
                     mode = bit.read(_ilog(mode_count - 1))
@@ -321,45 +331,55 @@ def write_censored_vorbis(
                     if modeflags[mode]:
                         bit.read(1)
                         bit.read(1)
-                    packet_modes.append((mode, header_bits))
-                positions = [0]
-                for previous, current in zip(packet_modes, packet_modes[1:]):
-                    previous_block = block1 if modeflags[previous[0]] else block0
-                    current_block = block1 if modeflags[current[0]] else block0
+                    current_block = block1 if modeflags[mode] else block0
                     positions.append(
-                        positions[-1] + (previous_block + current_block) // 4
+                        0
+                        if not positions
+                        else positions[-1] + (previous_block + current_block) // 4
                     )
+                    lengths.append(length)
+                    prefixes.extend(packet[:2])
+                    header_bits_list.append(header_bits)
+                    previous_block = current_block
+                    try:
+                        packet = next(packets)
+                    except StopIteration:
+                        break
                 ranges = span_frames(pcm, instruction.cuts)
                 selected = _select_packets(positions, ranges, pcm.frames)
-                replacements = {
-                    i: _silent_packet(audio[i][0], audio[i][1], packet_modes[i][1])
-                    for i in selected
-                }
-                edits: dict[int, list[tuple[int, bytes]]] = {}
-                for packet_i, replacement in replacements.items():
-                    packet_offset = 0
-                    for page_i, payload_offset, amount in audio[packet_i][2]:
-                        edits.setdefault(page_i, []).append(
-                            (
-                                payload_offset,
-                                replacement[packet_offset : packet_offset + amount],
-                            )
-                        )
-                        packet_offset += amount
                 with staged.open("xb") as output:
                     created = True
-                    for page_index, (start, header, lacing) in enumerate(pages):
-                        _cancel(cancelled)
-                        stream.seek(start + len(header) + len(lacing))
-                        payload = stream.read(sum(lacing))
-                        if len(payload) != sum(lacing):
-                            raise MalformedFormat("Truncated Ogg page payload")
+                    packet_index = packet_offset = 0
+                    replacement = b""
+                    for header, lacing, page_payload in _pages(stream, size, cancelled):
+                        payload = bytearray(page_payload)
+                        offset = 0
+                        changed = False
+                        for amount in lacing:
+                            if packet_index >= 3 and packet_index - 3 in selected:
+                                audio_index = packet_index - 3
+                                if packet_offset == 0:
+                                    replacement = _silent_packet(
+                                        lengths[audio_index],
+                                        bytes(
+                                            prefixes[
+                                                audio_index * 2 : audio_index * 2 + 2
+                                            ]
+                                        ),
+                                        header_bits_list[audio_index],
+                                    )
+                                payload[offset : offset + amount] = replacement[
+                                    packet_offset : packet_offset + amount
+                                ]
+                                changed = True
+                            offset += amount
+                            packet_offset += amount
+                            if amount < 255:
+                                packet_index += 1
+                                packet_offset = 0
+                                replacement = b""
                         mutable = bytearray(header + lacing + payload)
-                        page_edits = edits.get(page_index)
-                        if page_edits:
-                            for offset, replacement in page_edits:
-                                begin = 27 + len(lacing) + offset
-                                mutable[begin : begin + len(replacement)] = replacement
+                        if changed:
                             mutable[22:26] = bytes(4)
                             struct.pack_into(
                                 "<I", mutable, 22, ogg_checksum(bytes(mutable))
@@ -383,25 +403,23 @@ def write_censored_vorbis(
                             raise MalformedFormat(
                                 "Staged Vorbis failed format validation"
                             )
-                        verify.seek(0)
-                        new_pages, new_packets = _parse_pages(
-                            verify, staged_size, cancelled
+                        _compare_pages(
+                            _pages(stream, size, cancelled),
+                            _pages(verify, staged_size, cancelled),
                         )
-                        if len(new_pages) != len(pages) or len(new_packets) != len(
-                            packets
-                        ):
-                            raise MalformedFormat("Staged Ogg layout changed")
-                        for old, new in zip(pages, new_pages, strict=True):
-                            if (
-                                old[1][:22] != new[1][:22]
-                                or old[1][26:] != new[1][26:]
-                                or old[2] != new[2]
-                            ):
-                                raise MalformedFormat("Staged Ogg page layout changed")
-                        for index in range(3):
-                            if headers[index] != _packet_data(
-                                verify, new_pages, new_packets[index][2]
-                            ):
+                        source_headers = _packets(_pages(stream, size, cancelled))
+                        staged_headers = _packets(
+                            _pages(verify, staged_size, cancelled)
+                        )
+                        for _ in range(3):
+                            try:
+                                source_header = next(source_headers)
+                                staged_header = next(staged_headers)
+                            except StopIteration as error:
+                                raise MalformedFormat(
+                                    "Staged Vorbis header packet is missing"
+                                ) from error
+                            if source_header != staged_header:
                                 raise MalformedFormat("Staged Vorbis header changed")
                         _verify_audio(
                             reader, staged_reader, pcm, ranges, block1, cancelled
