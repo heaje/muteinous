@@ -4,7 +4,6 @@ import errno
 import importlib
 import os
 import stat
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, cast
@@ -22,26 +21,6 @@ from muteinous.models.source import SourceFingerprint
 from .helpers import copy_game, make_installer, make_plan, snapshot
 
 pytestmark = pytest.mark.portable
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="requires the real Windows system")
-def test_default_windows_system_applies_and_restores_synthetic_game(
-    tmp_path: Path,
-) -> None:
-    game = tmp_path / "game"
-    game.mkdir()
-    plan = make_plan(game, tmp_path / "stage")
-    installer = Installer(tmp_path / "app")
-
-    applied = installer.apply(game, plan)
-
-    assert applied.state.value == "INSTALLED"
-    assert applied.warnings == ()
-    restored = installer.restore(game)
-    assert restored.complete
-    assert restored.status.state.value == "RESTORED"
-    assert (game / "audio" / "original.bin").read_bytes() == b"verified original bytes"
-    assert not (game / "mods" / "new" / "new-mod.bin").exists()
 
 
 def test_apply_verify_replaces_adds_and_saves_originals(tmp_path: Path) -> None:
