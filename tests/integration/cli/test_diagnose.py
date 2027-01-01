@@ -55,6 +55,7 @@ from muteinous.infrastructure.platform.hardware import HardwareInfo
 from muteinous.models.speech import WordTiming
 from muteinous.workflow import service as workflow_service
 from tests.support.context_judge import FakeJudge
+from tests.support.iostore import IoStoreFixtureEntry, build_iostore
 from tests.support.pak import PakFixtureEntry, build_pak
 from tests.support.scanning import write_wav
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
@@ -279,6 +280,59 @@ def test_diagnose_uses_stored_key_without_prompting_again(
     output = capsys.readouterr().out
     assert "Sounds: 1" in output
     assert key.hex() not in output
+
+
+def test_diagnose_saves_only_verified_iostore_key_and_rescans(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    source = tmp_path / "sample.wav"
+    write_wav(source, data=bytes(8000))
+    key = bytes(range(32))
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("sample.wav", source.read_bytes()),),
+        encrypted=True,
+        archive_key=ArchiveKey(key),
+    )
+    (folder / "encrypted.utoc").write_bytes(toc)
+    (folder / "encrypted.ucas").write_bytes(volumes[0])
+    _enable_key_prompt(monkeypatch)
+    monkeypatch.setattr(getpass, "getpass", lambda _prompt: key.hex())
+
+    assert main(_args(folder, tmp_path)) == 1
+    output = capsys.readouterr().out
+    assert "Sounds: 1" in output
+    assert key.hex() not in output
+    saved = load_archive_key(tmp_path / "app", folder)
+    assert saved is not None and saved.value == key
+
+
+def test_diagnose_does_not_save_unverifiable_iostore_key(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = tmp_path / "game"
+    folder.mkdir()
+    key = bytes(range(32))
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("small.bin", b"tiny"),),
+        encrypted=True,
+        archive_key=ArchiveKey(key),
+    )
+    (folder / "encrypted.utoc").write_bytes(toc)
+    (folder / "encrypted.ucas").write_bytes(volumes[0])
+    _enable_key_prompt(monkeypatch)
+    monkeypatch.setattr(getpass, "getpass", lambda _prompt: key.hex())
+
+    assert main(_args(folder, tmp_path)) == 0
+    output = capsys.readouterr().out
+    assert "decrypted none of the archives" in output
+    assert key.hex() not in output
+    assert load_archive_key(tmp_path / "app", folder) is None
 
 
 def test_refuses_settings_root_inside_installation_without_writing(

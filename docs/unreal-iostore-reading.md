@@ -17,15 +17,63 @@ appends `::<bank sound key>`.
 ## Reported problems and limits
 
 Containers without a file-name index (including the engine's global
-container) are recorded as quiet skipped notes, not scan failures. This
-classification applies only when the indexed flag is unset and the index size
-is zero; if only one condition holds, the container is reported as unsupported.
-Encrypted containers, newer versions, unsupported compression, and chunks
-spanning partitions are reported unsupported. Malformed or truncated
-indexes, unsafe or duplicate paths, overlapping blocks, and failed chunk
+container) are ordinarily recorded as quiet skipped notes, not scan failures.
+An encrypted container without that index is instead reported unsupported, as
+described below. For other containers, the quiet-note classification applies
+only when the indexed flag is unset and the index size is zero; if only one
+condition holds, the container is reported as unsupported. Newer versions,
+unsupported compression, and chunks spanning partitions are reported
+unsupported. Malformed or
+truncated indexes, unsafe or duplicate paths, overlapping blocks, and failed chunk
 integrity checks are reported. A scan's summary line for unclaimed entries
 that could not be read gives their count and the first reason. Signature blocks
 are skipped, not verified.
+
+## Encrypted containers (#404)
+
+Encrypted IoStore containers with TOC versions 2–8 use the same per-installation
+key as pak archives. Keys are entered through the hidden prompt in
+[`muteinous.cli.diagnose`](diagnostic-command.md#encrypted-pak-and-iostore-keys)
+and stored in `archive-keys.json`. Only one key per installation is supported;
+containers using several named keys are unsupported.
+
+The cipher is AES-256 ECB. In `.utoc`, only the directory index is encrypted;
+its declared size is padded to 16 bytes. In `.ucas`, every compression block is
+encrypted. Its on-disk size is rounded up to 16 bytes, while the block table
+stores the unpadded size. Chunk IDs, offset and block tables, method names,
+signatures, and chunk hashes remain plaintext.
+
+There is no key-check field or directory-index hash. A key is accepted only
+when the directory index decrypts and parses and at least one chunk of 16 bytes
+or more decrypts, decompresses, and matches its chunk hash. Candidates are tried
+smallest first, with up to 32 failed attempts. A parsable index alone does not
+verify a key. If no chunk can be decoded, for example because Oodle support is
+not installed, the key is reported as not verifiable and nothing is listed.
+
+Without a key, the scan reports `key_required`. A key that cannot be validated
+is reported as `key_incorrect`; modified data and unsupported encryption
+schemes cannot be distinguished. An encrypted container without a file-name
+index is reported unsupported without asking for a key. It is not a quiet
+skipped note, consistent with the [#352 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-29-quiet-skipped-notes-for-two-expected-unreal-cases-352).
+Earlier results for an encrypted container are reused only when the current key
+is verified. The reader revision changed, so earlier saved scans are not reused
+after this update.
+
+Writing is unchanged: IoStore cannot be written, and its presence still blocks
+pak lines. These verification and reporting choices are implementation choices
+by an agent session, not maintainer decisions.
+
+Format research consulted public readers; no code was copied:
+
+- [CUE4Parse](https://github.com/FabianFG/CUE4Parse/tree/ac8482f23c91523823581990b7c150f9830c8301), Apache-2.0, commit `ac8482f23c91523823581990b7c150f9830c8301`: `IoStoreReader.cs`, `FIoStoreTocResource.cs`, `FIoStoreTocHeader.cs`, `AbstractAesVfsReader.cs` (`TestAesKey`), and `AbstractVfsReader.cs` (`IsValidIndex`). It decrypts the directory index and each block. Its key check looks for a plausible mount-point string at the start of the decrypted index; it does not check chunk hashes. TOC versions 9 and later add other encryption methods and encrypted tables, and remain unsupported here.
+- [retoc](https://github.com/trumank/retoc/blob/885a8dae740cb1ce1e41ff2e74f67f9f0c118237/retoc/src/lib.rs), MIT, commit `885a8dae740cb1ce1e41ff2e74f67f9f0c118237`: same cipher and index/block handling; selects a key by the header key GUID and does not check chunk hashes. Its writer hashes uncompressed chunk data for unencrypted output.
+- [UE Viewer](https://github.com/gildor2/UEViewer/blob/a0bfb468d42be831b126632fd8a0ae6b3614f981/Unreal/FileSystem/IOStoreFileSystem.cpp), MIT, commit `a0bfb468d42be831b126632fd8a0ae6b3614f981`: same directory-index and block handling.
+
+No consulted reader verifies chunk hashes. That the hash of an encrypted chunk
+covers its decrypted, decompressed data is therefore inferred from unencrypted
+containers and from retoc's writer; it has not been checked against an encrypted container. No encrypted IoStore
+container has been read from real data; a read-only check of installed-game
+`.utoc` headers found none. Tests are synthetic and use made-up keys.
 
 ## Cooked SoundWave audio (#254)
 

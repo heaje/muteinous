@@ -81,7 +81,7 @@ def audio_formats(
         p3a_format(inner, limits),
         fbq_format(inner, limits),
         pak_format((*inner, zipped), limits, archive_key=archive_key),
-        iostore_format((*inner, zipped), limits),
+        iostore_format((*inner, zipped), limits, archive_key=archive_key),
         craf_format(sead, limits),
         upk_format(limits),
         OPUS_PACKETS_FORMAT,
@@ -93,6 +93,6 @@ def audio_formats(
 # samples, including through a decoder or library upgrade. Comments, refactors and
 # code that only writes files do not count. Saved scans and speech from another
 # revision are not reused. Nothing checks this automatically.
-READER_REVISION = 7
+READER_REVISION = 8
 
 AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()
