@@ -9,12 +9,9 @@ from typing import BinaryIO
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
     ReadCancelled,
-    UnsupportedFormat,
 )
 
 SIGNATURE = b"KEY V1  "
-MAX_BIF_COUNT = 4096
-MAX_RESOURCE_COUNT = 1_000_000
 
 
 def normalize_bif_name(value: bytes) -> str:
@@ -42,12 +39,12 @@ def read_key(
     bif_count, resource_count, bif_offset, resource_offset = struct.unpack_from(
         "<IIII", header, 8
     )
+    if bif_count > 4096 or resource_count > 1_000_000:
+        raise MalformedFormat("KEY table count exceeds supported limit")
     if bif_offset > size or bif_count * 12 > size - bif_offset:
         raise MalformedFormat("KEY BIF table exceeds file size")
     if resource_offset > size or resource_count * 14 > size - resource_offset:
         raise MalformedFormat("KEY resource table exceeds file size")
-    if bif_count > MAX_BIF_COUNT or resource_count > MAX_RESOURCE_COUNT:
-        raise UnsupportedFormat("KEY table count exceeds supported limit")
     stream.seek(bif_offset)
     raw_bifs = stream.read(bif_count * 12)
     if len(raw_bifs) != bif_count * 12:

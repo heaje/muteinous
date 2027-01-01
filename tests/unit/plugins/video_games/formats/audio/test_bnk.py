@@ -71,11 +71,16 @@ def test_count_limits_are_unsupported_and_truncation_stays_malformed(
         read_bank(BytesIO(bank_data[:-1]), 0, len(bank_data) - 1)
 
 
-def test_media_count_limit_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_oversized_didx_with_bad_media_is_malformed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(bnk, "_MAX_MEDIA", 1)
     bank_data = build_bank([(1, b"a"), (2, b"b")])
-    with pytest.raises(UnsupportedFormat, match="media count"):
-        read_bank(BytesIO(bank_data), 0, len(bank_data))
+    damaged = bytearray(bank_data)
+    # First DIDX relative offset is outside the DATA chunk.
+    damaged[28:32] = (100).to_bytes(4, "little")
+    with pytest.raises(MalformedFormat, match="media entries"):
+        read_bank(BytesIO(damaged), 0, len(damaged))
 
 
 @pytest.mark.parametrize(

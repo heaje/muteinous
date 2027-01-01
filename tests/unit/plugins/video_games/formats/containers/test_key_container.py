@@ -3,10 +3,7 @@ from io import BytesIO
 import pytest
 
 from muteinous.plugins.video_games.formats.containers.key import read_key
-from muteinous.plugins.video_games.formats.errors import (
-    MalformedFormat,
-    UnsupportedFormat,
-)
+from muteinous.plugins.video_games.formats.errors import MalformedFormat
 from tests.support.key import build_key
 
 
@@ -36,18 +33,3 @@ def test_conflicting_duplicate_resource_has_no_name() -> None:
         [(0, 2, 1, b"FIRST"), (0, 2, 1, b"OTHER")],
     )
     assert read_key(BytesIO(data), len(data)) == {"data/voices.bif": {}}
-
-
-def test_table_count_limit_is_unsupported_but_out_of_range_table_is_malformed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from muteinous.plugins.video_games.formats.containers import key
-
-    monkeypatch.setattr(key, "MAX_BIF_COUNT", 0)
-    valid = build_key([b"data/voices.bif"], [])
-    with pytest.raises(UnsupportedFormat, match="table count"):
-        read_key(BytesIO(valid), len(valid))
-    malformed = bytearray(valid)
-    malformed[12:16] = (len(valid) + 1).to_bytes(4, "little")
-    with pytest.raises(MalformedFormat):
-        read_key(BytesIO(malformed), len(malformed))

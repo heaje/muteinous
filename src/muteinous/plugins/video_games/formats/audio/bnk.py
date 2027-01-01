@@ -106,9 +106,7 @@ def read_bank(
                     raise MalformedFormat("invalid DIDX size")
                 count = chunk_size // 12
                 if count > _MAX_MEDIA:
-                    raise UnsupportedFormat(
-                        "Wwise bank media count exceeds supported limit"
-                    )
+                    raise MalformedFormat("too many media entries")
                 raw = read_at(body, chunk_size) if chunk_size else b""
                 didx = [struct.unpack_from("<III", raw, i * 12) for i in range(count)]
             elif tag == b"DATA":
