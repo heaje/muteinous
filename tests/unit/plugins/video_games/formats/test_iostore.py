@@ -8,13 +8,19 @@ from typing import BinaryIO
 
 import pytest
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.plugins.video_games.formats.audio.fsb import fsb_format
-from muteinous.plugins.video_games.formats.audio.iostore import iostore_format
+from muteinous.plugins.video_games.formats.audio.iostore import (
+    check_iostore_key,
+    iostore_format,
+)
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.sead import sead_format
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.containers.iostore import read_directory
 from muteinous.plugins.video_games.formats.errors import (
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     SkippedContent,
     UnsupportedFormat,
@@ -117,7 +123,7 @@ def test_iostore_rejects_unsafe_and_all_duplicate_paths(
 @pytest.mark.parametrize(
     ("change", "error"),
     (
-        ("encrypted", UnsupportedFormat),
+        ("encrypted", KeyRequired),
         ("no_names", SkippedContent),
         ("bad_version", UnsupportedFormat),
     ),
@@ -126,7 +132,11 @@ def test_iostore_rejects_unsupported_container_modes(
     change: str, error: type[Exception]
 ) -> None:
     if change == "encrypted":
-        data, _ = build_iostore((IoStoreFixtureEntry("a.wav", b"x"),), encrypted=True)
+        data, _ = build_iostore(
+            (IoStoreFixtureEntry("a.wav", b"x"),),
+            encrypted=True,
+            archive_key=ArchiveKey(bytes(range(32))),
+        )
     elif change == "no_names":
         data, _ = build_iostore((IoStoreFixtureEntry("a.wav", b"x"),), indexed=False)
     else:
@@ -197,7 +207,10 @@ def test_iostore_unindexed_truncation_and_inconsistent_index_modes() -> None:
 
 def test_iostore_encrypted_and_unknown_unindexed_still_fail_plainly() -> None:
     encrypted, _ = build_iostore(
-        (IoStoreFixtureEntry("a.wav", b"x"),), encrypted=True, indexed=False
+        (IoStoreFixtureEntry("a.wav", b"x"),),
+        encrypted=True,
+        indexed=False,
+        archive_key=ArchiveKey(bytes(range(32))),
     )
     unknown, _ = build_iostore((IoStoreFixtureEntry("a.wav", b"x"),), indexed=False)
     unknown = bytes(bytearray(unknown[:16] + b"\x09" + unknown[17:]))
@@ -253,6 +266,191 @@ def test_iostore_audio_listing_and_copy_verify_chunk() -> None:
         assert fmt.copy_entry is not None
         fmt.copy_entry(source, sound, copied.extend)
     assert bytes(copied) == audio
+
+
+def test_encrypted_iostore_zlib_blocks_require_and_verify_key() -> None:
+    fmt_chunk = struct.pack("<HHIIHH", 1, 1, 8000, 8000, 1, 8)
+    body = b"WAVEfmt " + struct.pack("<I", len(fmt_chunk)) + fmt_chunk
+    body += b"data" + struct.pack("<I", 64) + bytes(range(64))
+    audio = b"RIFF" + struct.pack("<I", len(body)) + body
+    key = ArchiveKey(bytes(range(32)))
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("Sounds/voice.wav", audio, "Zlib"),),
+        block_size=32,
+        method="Zlib",
+        encrypted=True,
+        archive_key=key,
+    )
+
+    @contextmanager
+    def open_volume(index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(volumes[index]), len(volumes[index])
+
+    with pytest.raises(KeyRequired):
+        read_directory(io.BytesIO(toc), len(toc))
+    fmt = iostore_format((WAV_FORMAT,), archive_key=key)
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(toc), len(toc), volumes=open_volume)
+    assert len(listing.sounds) == 1
+    copied = bytearray()
+    with open_volume(0) as (source, _size):
+        assert fmt.copy_entry is not None
+        fmt.copy_entry(source, listing.sounds[0], copied.extend)
+    assert bytes(copied) == audio
+    assert check_iostore_key(io.BytesIO(toc), len(toc), key, open_volume)
+    assert not check_iostore_key(
+        io.BytesIO(toc),
+        len(toc),
+        ArchiveKey(bytes(reversed(range(32)))),
+        open_volume,
+    )
+
+
+def test_iostore_key_verification_uses_nonzero_chunk_offset() -> None:
+    key = ArchiveKey(bytes(range(32)))
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Sound/voice.wav", bytes(6044)),
+            IoStoreFixtureEntry("Sound/bank.bnk", bytes(92)),
+        ),
+        block_size=1024,
+        encrypted=True,
+        archive_key=key,
+    )
+    directory = read_directory(io.BytesIO(toc), len(toc), archive_key=key)
+    bank = next(chunk for chunk in directory.chunks if chunk.path.endswith("bank.bnk"))
+    assert bank.offset > 0
+    damaged = bytearray(volumes[0])
+    damaged[0] ^= 1
+
+    @contextmanager
+    def open_volume(index: int) -> Iterator[tuple[BinaryIO, int]]:
+        data = damaged if index == 0 else volumes[index]
+        yield io.BytesIO(data), len(data)
+
+    assert check_iostore_key(io.BytesIO(toc), len(toc), key, open_volume)
+
+
+def test_iostore_key_verification_skips_malformed_plaintext_layout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = ArchiveKey(bytes(range(32)))
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("voice.wav", bytes(64)),),
+        encrypted=True,
+        archive_key=key,
+    )
+
+    @contextmanager
+    def open_volume(index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(volumes[index]), len(volumes[index])
+
+    def malformed_layout(*_args: object) -> tuple[int, tuple[object, ...], int]:
+        raise MalformedFormat("synthetic plaintext layout error")
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.iostore._chunk_layout",
+        malformed_layout,
+    )
+    assert not check_iostore_key(io.BytesIO(toc), len(toc), key, open_volume)
+
+
+def test_encrypted_iostore_content_mismatch_is_incorrect_key() -> None:
+    key = ArchiveKey(bytes(range(32)))
+    audio = b"RIFF" + bytes(64)
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("voice.wav", audio),),
+        encrypted=True,
+        archive_key=key,
+    )
+    damaged = bytearray(volumes[0])
+    damaged[0] ^= 1
+    fmt = iostore_format((WAV_FORMAT,), archive_key=key)
+    assert fmt.sounds is not None
+
+    @contextmanager
+    def open_damaged(_index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(damaged), len(damaged)
+
+    with pytest.raises(IncorrectKey):
+        fmt.sounds(
+            io.BytesIO(toc),
+            len(toc),
+            volumes=open_damaged,
+        )
+
+
+def test_encrypted_stored_iostore_sound_reads_with_key() -> None:
+    key = ArchiveKey(bytes(range(32)))
+    audio = b"RIFF" + bytes(64)
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("bulk/filler.bin", bytes(5000)),
+            IoStoreFixtureEntry("voice.wav", audio),
+        ),
+        block_size=1024,
+        partition_size=4096,
+        encrypted=True,
+        archive_key=key,
+    )
+
+    @contextmanager
+    def open_volume(index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(volumes[index]), len(volumes[index])
+
+    fmt = iostore_format((WAV_FORMAT,), archive_key=key)
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(toc), len(toc), volumes=open_volume)
+    sound = next(sound for sound in listing.sounds if sound.key == "voice.wav")
+    assert sound.extents[0].volume == 1
+    copied = bytearray()
+    assert fmt.copy_entry is not None
+    with open_volume(1) as (source, _size):
+        fmt.copy_entry(source, sound, copied.extend)
+    assert bytes(copied) == audio
+
+
+def test_encrypted_iostore_unaligned_directory_index_is_malformed() -> None:
+    key = ArchiveKey(bytes(range(32)))
+    toc, _ = build_iostore(
+        (IoStoreFixtureEntry("voice.wav", b"x" * 20),),
+        encrypted=True,
+        archive_key=key,
+    )
+    damaged = bytearray(toc)
+    struct.pack_into("<I", damaged, 48, struct.unpack_from("<I", damaged, 48)[0] + 1)
+    with pytest.raises(MalformedFormat, match="block aligned"):
+        read_directory(io.BytesIO(damaged), len(damaged), archive_key=key)
+
+
+def test_encrypted_iostore_unavailable_decoder_is_unverifiable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = ArchiveKey(bytes(range(32)))
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("voice.wav", b"synthetic audio" * 4, "Oodle"),),
+        method="Oodle",
+        compressor=lambda data: data,
+        encrypted=True,
+        archive_key=key,
+    )
+
+    @contextmanager
+    def open_volume(_index: int) -> Iterator[tuple[BinaryIO, int]]:
+        yield io.BytesIO(volumes[0]), len(volumes[0])
+
+    def unavailable(*_args: object, **_kwargs: object) -> bytes:
+        raise UnsupportedFormat("synthetic decoder unavailable")
+
+    monkeypatch.setattr(
+        "muteinous.plugins.video_games.formats.audio.iostore.decode_block",
+        unavailable,
+    )
+    fmt = iostore_format((WAV_FORMAT,), archive_key=key)
+    assert fmt.sounds is not None
+    with pytest.raises(UnsupportedFormat, match="synthetic decoder unavailable"):
+        fmt.sounds(io.BytesIO(toc), len(toc), volumes=open_volume)
+    assert not check_iostore_key(io.BytesIO(toc), len(toc), key, open_volume)
 
 
 def test_iostore_unclaimed_read_error_summary_includes_first_reason() -> None:

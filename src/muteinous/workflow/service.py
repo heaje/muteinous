@@ -111,10 +111,14 @@ from muteinous.infrastructure.tools.vgmstream import managed_decoder
 from muteinous.infrastructure.tools.vgmstream_store import VgmstreamStore
 from muteinous.models.source import AssetFingerprints, SourceAssetId
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat
+from muteinous.plugins.video_games.formats.audio.iostore import check_iostore_key
 from muteinous.plugins.video_games.formats.audio.pak import check_pak_key
 from muteinous.plugins.video_games.formats.audio.supported import (
     READER_REVISION,
     audio_formats,
+)
+from muteinous.plugins.video_games.formats.containers.iostore import (
+    MAGIC as IOSTORE_MAGIC,
 )
 from muteinous.plugins.video_games.formats.errors import ReadCancelled
 from muteinous.plugins.video_games.originals import SourceOriginals
@@ -130,6 +134,7 @@ from muteinous.plugins.video_games.scanning.speech import (
     submit_speech_analysis,
     validate_speech_plan,
 )
+from muteinous.plugins.video_games.scanning.volumes import volume_provider
 from muteinous.workflow.choices import (
     ChoiceRequest,
     load_and_reset,
@@ -733,9 +738,27 @@ class GameSession:
                     try:
                         archive = original_view.path(Path(archive_path))
                         with archive.open("rb") as stream:
-                            if check_pak_key(
-                                stream, archive.stat().st_size, candidate, formats
-                            ):
+                            size = archive.stat().st_size
+                            magic = stream.read(16)
+                            stream.seek(0)
+                            if magic == IOSTORE_MAGIC:
+                                fmt = next(
+                                    (item for item in formats if item.id == "iostore"),
+                                    None,
+                                )
+                                if fmt is not None and check_iostore_key(
+                                    stream,
+                                    size,
+                                    candidate,
+                                    volume_provider(
+                                        self.folder,
+                                        Path(archive_path),
+                                        fmt,
+                                        original_view,
+                                    ),
+                                ):
+                                    return True
+                            elif check_pak_key(stream, size, candidate, formats):
                                 return True
                     except OSError, ValueError, OriginalUnavailable:
                         continue

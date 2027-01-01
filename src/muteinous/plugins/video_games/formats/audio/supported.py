@@ -83,7 +83,7 @@ def audio_formats(
         p3a_format(inner, limits),
         fbq_format(inner, limits),
         pak_format((*inner, zipped), limits, archive_key=archive_key),
-        iostore_format((*inner, zipped), limits),
+        iostore_format((*inner, zipped), limits, archive_key=archive_key),
         craf_format(sead, limits),
         upk_format(bank, isb, limits),
         OPUS_PACKETS_FORMAT,

@@ -10,6 +10,7 @@ from types import ModuleType
 
 import pytest
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.scan import ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
@@ -39,24 +40,30 @@ from tests.support.wwise import build_wem, stand_in_provider
 from tests.support.wwise_banks import build_bank
 
 
-def test_iostore_scan_identity_volumes_reuse_and_speech(tmp_path: Path) -> None:
+@pytest.mark.parametrize("encrypted", (False, True))
+def test_iostore_scan_identity_volumes_reuse_and_speech(
+    tmp_path: Path, encrypted: bool
+) -> None:
     root = tmp_path / "install"
     root.mkdir()
     first = write_wav(tmp_path / "voice.wav", data=b"\x01\x02" * 3000)
     bank = build_bank([(17, build_wem(b"\x01\x00\x02\x00"))])
+    key = ArchiveKey(bytes(range(32))) if encrypted else None
     toc, volumes = build_iostore(
         (
             IoStoreFixtureEntry("Sound/voice.wav", first),
             IoStoreFixtureEntry("Sound/bank.bnk", bank),
         ),
         block_size=1024,
+        encrypted=encrypted,
+        archive_key=key,
     )
     (root / "assets.utoc").write_bytes(toc)
     for index, data in volumes.items():
         name = "assets.ucas" if index == 0 else f"assets_s{index}.ucas"
         (root / name).write_bytes(data)
     namespace = ProvisionalNamespace("video-games", "known-originals")
-    formats = audio_formats(stand_in_provider())
+    formats = audio_formats(stand_in_provider(), archive_key=key)
     events: list[str] = []
     with make_queue() as queue:
         scan_job = submit_scan(
@@ -628,3 +635,100 @@ def test_iostore_cooked_uasset_sead_scan_and_rescan(tmp_path: Path) -> None:
     assert isinstance(again, ScanResult)
     assert again.segments == scan.segments
     assert not reads
+
+
+def test_encrypted_iostore_key_failures_and_reuse(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    wav = write_wav(tmp_path / "encrypted.wav")
+    key = ArchiveKey(bytes(range(32)))
+    toc, volumes = build_iostore(
+        (IoStoreFixtureEntry("Sound/voice.wav", wav),),
+        encrypted=True,
+        archive_key=key,
+    )
+    (root / "assets.utoc").write_bytes(toc)
+    (root / "assets.ucas").write_bytes(volumes[0])
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+
+    def scan_with(
+        archive_key: ArchiveKey | None, previous: ScanResult | None = None
+    ) -> tuple[ScanResult, list[str]]:
+        events: list[str] = []
+        with make_queue() as queue:
+            job = submit_scan(
+                queue,
+                namespace=namespace,
+                root=root,
+                check_original=originals,
+                formats=audio_formats(archive_key=archive_key),
+                previous=previous,
+                on_read=lambda fmt, asset: events.append(f"{fmt}:{asset}"),
+            )
+            assert queue.drain(10)
+            result = queue.snapshot(job).result
+        assert isinstance(result, ScanResult)
+        return result, events
+
+    no_key, _ = scan_with(None)
+    assert not no_key.segments
+    assert {failure.kind.name for failure in no_key.failures.values()} == {
+        "KEY_REQUIRED"
+    }
+    wrong_key, _ = scan_with(ArchiveKey(bytes(reversed(range(32)))))
+    assert not wrong_key.segments
+    assert {failure.kind.name for failure in wrong_key.failures.values()} == {
+        "KEY_INCORRECT"
+    }
+    keyed, keyed_events = scan_with(key)
+    assert len(keyed.segments) == 1
+    assert keyed_events
+    reused, events = scan_with(key, keyed)
+    assert reused.segments == keyed.segments
+    assert not events
+    unkeyed_again, events = scan_with(None, keyed)
+    assert not unkeyed_again.segments
+    assert {failure.kind.name for failure in unkeyed_again.failures.values()} == {
+        "KEY_REQUIRED"
+    }
+    wrong_again, events = scan_with(ArchiveKey(bytes(reversed(range(32)))), keyed)
+    assert not wrong_again.segments
+    assert {failure.kind.name for failure in wrong_again.failures.values()} == {
+        "KEY_INCORRECT"
+    }
+
+
+def test_encrypted_iostore_cooked_and_embedded_sead(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    package, bulk = build_cooked_soundwave()
+    embedded = bytes(20 * 1024) + sead_bank() + bytes(48)
+    key = ArchiveKey(bytes(range(32)))
+    toc, volumes = build_iostore(
+        (
+            IoStoreFixtureEntry("Sound/cooked.uasset", package),
+            IoStoreFixtureEntry("Sound/cooked.ubulk", bulk),
+            IoStoreFixtureEntry("Sound/embedded.uasset", embedded, "Zlib"),
+        ),
+        block_size=64 * 1024,
+        method="Zlib",
+        encrypted=True,
+        archive_key=key,
+    )
+    (root / "assets.utoc").write_bytes(toc)
+    (root / "assets.ucas").write_bytes(volumes[0])
+    with make_queue() as queue:
+        job = submit_scan(
+            queue,
+            namespace=ProvisionalNamespace("video-games", "known-originals"),
+            root=root,
+            check_original=originals,
+            formats=audio_formats(stand_in_provider(), archive_key=key),
+        )
+        assert queue.drain(10)
+        result = queue.snapshot(job).result
+    assert isinstance(result, ScanResult)
+    assert "iostore:assets.utoc::Sound/cooked.uasset" in {
+        item.id for item in result.segments
+    }
+    assert any("Sound/embedded.uasset::" in item.id for item in result.segments)

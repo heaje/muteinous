@@ -12,9 +12,9 @@ index is not used. Stored entries and Zlib, Gzip, Zstandard and LZ4 compression
 are supported. Oodle entries are supported through the optional
 `muteinous-oozextract` package, which is built from source and is not a project
 dependency; without it they are unsupported. Other compression methods are
-unsupported. Encrypted IoStore remains unsupported. For encrypted pak indexes
-or entries, Muteinous can use a locally supplied AES-256 key with AES-256 ECB;
-see [key entry and storage](diagnostic-command.md#encrypted-pak-keys).
+unsupported. For encrypted pak indexes or entries, Muteinous can use a locally
+supplied AES-256 key with AES-256 ECB; see [key entry and storage](diagnostic-command.md#encrypted-pak-and-iostore-keys).
+Encrypted IoStore reading is described in the [IoStore guide](unreal-iostore-reading.md#encrypted-containers-404).
 
 Each contained file is claimed like a loose file: content first, then suffix.
 Unclaimed entries are ignored. An entry's identity is
