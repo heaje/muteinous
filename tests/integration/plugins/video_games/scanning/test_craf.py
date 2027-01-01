@@ -1,10 +1,11 @@
 import logging
+import struct
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from muteinous.core.scan import ScanResult
+from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -295,3 +296,51 @@ def test_loose_sead_empty_sounds_rescan(tmp_path: Path, caplog: Any) -> None:
     assert second.skipped == {}
     assert second.empty_containers == first.empty_containers
     assert not reads
+
+
+def test_loose_placeholder_sead_and_empty_isb_rescan(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    sead = bytearray(sead_bank())
+    struct.pack_into("<I", sead, 0x70, 0xFFFFFFFF)
+    (root / "empty.sab").write_bytes(sead)
+    empty_isb = b"RIFF" + struct.pack("<I", 4) + b"isbf"
+    (root / "empty.isb").write_bytes(empty_isb)
+    damaged = bytearray(sead_bank())
+    struct.pack_into("<I", damaged, 0x0C, len(damaged) + 1)
+    (root / "damaged.sab").write_bytes(damaged)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    reads: list[tuple[str, SourceAssetId]] = []
+    with make_queue() as queue:
+        first = _scan(
+            queue,
+            namespace,
+            root,
+            formats,
+            on_read=lambda format_id, asset: reads.append((format_id, asset)),
+        )
+        reads.clear()
+        second = _scan(
+            queue,
+            namespace,
+            root,
+            formats,
+            previous=first,
+            on_read=lambda format_id, asset: reads.append((format_id, asset)),
+        )
+    assert first.segments == ()
+    assert set(first.empty_containers) == {
+        SourceAssetId("empty.sab"),
+        SourceAssetId("empty.isb"),
+    }
+    assert SourceAssetId("damaged.sab") in first.failures
+    assert (
+        first.failures[SourceAssetId("damaged.sab")].kind is ScanFailureKind.MALFORMED
+    )
+    assert not reads
+    assert second.empty_containers == first.empty_containers
+    assert SourceAssetId("damaged.sab") in second.failures
+    assert (
+        second.failures[SourceAssetId("damaged.sab")].kind is ScanFailureKind.MALFORMED
+    )

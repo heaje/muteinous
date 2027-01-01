@@ -179,9 +179,8 @@ def _listing(
 ) -> SoundListing:
     magic = _check_header(stream, size, max_bytes)
     section = _section_layout(stream, size, magic)
-    if struct.unpack("<H", _read(stream, section + 4, 2, size))[0] == 0:
+    if not _material_offsets(stream, size, section, cancelled):
         return SoundListing(())
-    _material_offsets(stream, size, section, cancelled)
     return SoundListing((Sound("0", 0, size),))
 
 
