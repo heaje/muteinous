@@ -9,6 +9,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import blake3
+from Crypto.Cipher import AES
+
+from muteinous.core.archive_key import ArchiveKey
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +59,7 @@ def build_iostore(
     partition_size: int = 0,
     signed: bool = False,
     encrypted: bool = False,
+    archive_key: ArchiveKey | None = None,
     indexed: bool = True,
     seed_count: int = 0,
 ) -> tuple[bytes, dict[int, bytes]]:
@@ -81,14 +85,21 @@ def build_iostore(
     for at in range(0, len(logical_data), block_size):
         piece = bytes(logical_data[at : at + block_size])
         stored = _compress(method, piece, compressor)
-        if partition_size and len(volumes[max(volumes)]) + len(stored) > partition_size:
+        disk_data = stored
+        disk_size = (len(stored) + 15) & ~15 if encrypted else len(stored)
+        if encrypted:
+            if archive_key is None:
+                raise ValueError("encrypted fixture requires an archive key")
+            disk_data += bytes([0xA5]) * (disk_size - len(stored))
+            disk_data = AES.new(archive_key.value, AES.MODE_ECB).encrypt(disk_data)
+        if partition_size and len(volumes[max(volumes)]) + disk_size > partition_size:
             partition = max(volumes) + 1
             volumes[partition] = bytearray()
         else:
             partition = max(volumes)
         local = len(volumes[partition])
         disk = partition * partition_size + local if partition_size else local
-        volumes[partition].extend(stored)
+        volumes[partition].extend(disk_data)
         blocks.append((disk, len(stored), len(piece), 1 if method else 0))
 
     # Directory tree: root directory, flat file list, flat names table.
@@ -129,6 +140,11 @@ def build_iostore(
     )
     if not indexed:
         dir_index = b""
+    if encrypted and dir_index:
+        if archive_key is None:
+            raise ValueError("encrypted fixture requires an archive key")
+        dir_index += bytes([0xA5]) * (-len(dir_index) % 16)
+        dir_index = AES.new(archive_key.value, AES.MODE_ECB).encrypt(dir_index)
     header = bytearray(144)
     header[:16] = b"-==--==--==--==-"
     header[16] = version

@@ -236,6 +236,8 @@ Navigate to the detailed coverage row; canonical decision text and amendments re
 
 ## [Unreal IoStore reading (#343)](decision-coverage-evidence.md#unreal-iostore-reading-343)
 
+## [Encrypted Unreal IoStore containers (#404)](decision-coverage-evidence.md#encrypted-unreal-iostore-containers-404)
+
 ## [Cooked Unreal SoundWave reading (#254)](decision-coverage-evidence.md#cooked-unreal-soundwave-reading-254)
 
 ## [Unreal quiet skips and listing cost (#352)](decision-coverage-evidence.md#unreal-quiet-skips-and-listing-cost-352)

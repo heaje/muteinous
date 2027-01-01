@@ -11,7 +11,9 @@ from dataclasses import dataclass, field, replace
 from typing import BinaryIO, cast
 
 from blake3 import blake3
+from Crypto.Cipher import AES
 
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.core.audio.limits import DEFAULT_LIMITS, AudioLimits, describe_limit
 from muteinous.core.temporary_space import require_temporary_space, temporary_writes
 from muteinous.infrastructure.sources.fingerprints import UnstableSourceError
@@ -50,11 +52,14 @@ from muteinous.plugins.video_games.formats.containers.iostore import (
     IoStoreBlock,
     IoStoreChunk,
     IoStoreDirectory,
+    is_encrypted,
     max_chunk_size,
     read_directory,
 )
 from muteinous.plugins.video_games.formats.errors import (
     DecoderUnavailable,
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -64,11 +69,24 @@ EMBEDDED_UASSET_PROBE_BYTES = 64 * 1024
 SPOOL_MAX_SIZE = 8 * 1024 * 1024
 
 
+def _align16(size: int) -> int:
+    return (size + AES.block_size - 1) & ~(AES.block_size - 1)
+
+
+def _on_disk_block_size(compressed_size: int, encrypted: bool) -> int:
+    return _align16(compressed_size) if encrypted else compressed_size
+
+
+def _decrypt_block(data: bytes, key: ArchiveKey, size: int) -> bytes:
+    return AES.new(key.value, AES.MODE_ECB).decrypt(data)[:size]
+
+
 @dataclass(frozen=True, slots=True)
 class IoStoreSound(Sound):
     chunk: IoStoreChunk = field(kw_only=True)
     blocks: tuple[tuple[int, int, int, str], ...] = field(kw_only=True)
     skip: int = field(kw_only=True)
+    encrypted: bool = field(kw_only=True, default=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,8 +116,9 @@ def _chunk_layout(
             raise UnsupportedFormat("IoStore chunk spans data partitions")
         if block.disk_offset < previous_end:
             raise MalformedFormat("IoStore blocks overlap or are unordered")
-        previous_end = block.disk_offset + block.compressed_size
-        stored_sum += block.compressed_size
+        disk_size = _on_disk_block_size(block.compressed_size, directory.encrypted)
+        previous_end = block.disk_offset + disk_size
+        stored_sum += disk_size
         blocks.append((index, block))
     first_offset = blocks[0][1].disk_offset
     span = previous_end - first_offset
@@ -114,6 +133,7 @@ def _decoded(
     *,
     cancelled: Callable[[], bool] | None,
     decoded_blocks: dict[int, bytes] | None = None,
+    archive_key: ArchiveKey | None = None,
 ) -> Iterator[bytes]:
     for position, (relative, compressed, uncompressed, method) in enumerate(
         sound.blocks
@@ -123,9 +143,14 @@ def _decoded(
         output = decoded_blocks.get(position) if decoded_blocks is not None else None
         if output is None:
             source.seek(relative)
-            data = source.read(compressed)
-            if len(data) != compressed:
+            disk_size = _on_disk_block_size(compressed, sound.encrypted)
+            data = source.read(disk_size)
+            if len(data) != disk_size:
                 raise MalformedFormat("truncated IoStore block")
+            if sound.encrypted:
+                if archive_key is None:
+                    raise KeyRequired("Encrypted IoStore sound requires a key")
+                data = _decrypt_block(data, archive_key, compressed)
             if not method:
                 output = data
             else:
@@ -146,6 +171,8 @@ def _read_head(
     *,
     cancelled: Callable[[], bool] | None,
     decoded_blocks: dict[int, bytes] | None = None,
+    archive_key: ArchiveKey | None = None,
+    encrypted: bool = False,
 ) -> bytes:
     parts: list[bytes] = []
     head_size = 0
@@ -156,12 +183,17 @@ def _read_head(
             break
         if cancelled is not None and cancelled():
             raise ReadCancelled("IoStore read cancelled")
-        if start + relative + compressed > source_size:
+        disk_size = _on_disk_block_size(compressed, encrypted)
+        if start + relative + disk_size > source_size:
             raise MalformedFormat("IoStore extent exceeds data volume")
         source.seek(start + relative)
-        stored = source.read(compressed)
-        if len(stored) != compressed:
+        stored = source.read(disk_size)
+        if len(stored) != disk_size:
             raise MalformedFormat("truncated IoStore block")
+        if encrypted:
+            if archive_key is None:
+                raise KeyRequired("Encrypted IoStore sound requires a key")
+            stored = _decrypt_block(stored, archive_key, compressed)
         needed = maximum + skip - logical_at
         if needed <= 0:
             break
@@ -196,6 +228,7 @@ def _copy_verified(
     cancelled: Callable[[], bool] | None,
     check_temporary_space: bool = True,
     decoded_blocks: dict[int, bytes] | None = None,
+    archive_key: ArchiveKey | None = None,
 ) -> None:
     if check_temporary_space:
         require_temporary_space(sound.size)
@@ -204,7 +237,11 @@ def _copy_verified(
     total = 0
     copied = 0
     for block in _decoded(
-        source, sound, cancelled=cancelled, decoded_blocks=decoded_blocks
+        source,
+        sound,
+        cancelled=cancelled,
+        decoded_blocks=decoded_blocks,
+        archive_key=archive_key,
     ):
         left = max(0, sound.skip - total)
         right = min(len(block), sound.skip + sound.size - total)
@@ -224,8 +261,133 @@ def _copy_verified(
         raise MalformedFormat("IoStore chunk hash mismatch")
 
 
+def _verify_iostore_directory_key(
+    stream: BinaryIO,
+    directory: IoStoreDirectory,
+    archive_key: ArchiveKey,
+    volumes: OpenVolume | None,
+    *,
+    cancelled: Callable[[], bool] | None,
+) -> bool:
+    candidates = sorted(
+        (chunk for chunk in directory.chunks if chunk.size >= 16),
+        key=lambda chunk: chunk.size,
+    )
+    if not candidates:
+        raise UnsupportedFormat(
+            "IoStore key cannot be verified: all listed chunks are too small"
+        )
+    if volumes is None:
+        raise OSError("IoStore data volume is unavailable for key verification")
+    attempts = 0
+    unavailable: Exception | None = None
+    decoder_error: UnsupportedFormat | None = None
+    unavailable_methods: set[str] = set()
+    for chunk in candidates:
+        if attempts >= 32:
+            break
+        if cancelled is not None and cancelled():
+            raise ReadCancelled("IoStore read cancelled")
+        try:
+            partition, selected, start = _chunk_layout(directory, chunk)
+        except MalformedFormat:
+            continue
+        try:
+            last_block = selected[-1][1]
+            span = (
+                last_block.disk_offset
+                + _on_disk_block_size(last_block.compressed_size, directory.encrypted)
+                - start
+            )
+            sound = IoStoreSound(
+                chunk.path,
+                0,
+                chunk.size,
+                chunk=chunk,
+                blocks=tuple(
+                    (
+                        block.disk_offset - start,
+                        block.compressed_size,
+                        block.uncompressed_size,
+                        block.method,
+                    )
+                    for _index, block in selected
+                ),
+                skip=chunk.offset % directory.block_size,
+                encrypted=True,
+            )
+            if any(method in unavailable_methods for *_rest, method in sound.blocks):
+                continue
+            with volumes(partition) as (source, _source_size):
+                try:
+                    _copy_verified(
+                        bounded_slice(source, start, span, _source_size),
+                        sound,
+                        lambda _data: None,
+                        cancelled=cancelled,
+                        check_temporary_space=False,
+                        archive_key=archive_key,
+                    )
+                except UnsupportedFormat as error:
+                    decoder_error = error
+                    unavailable_methods.update(
+                        method for *_rest, method in sound.blocks if method
+                    )
+                    continue
+                except MalformedFormat:
+                    attempts += 1
+                    continue
+                return True
+        except UnstableSourceError:
+            raise
+        except ReadCancelled:
+            raise
+        except OSError as error:
+            unavailable = error
+            continue
+        except UnsupportedFormat as error:
+            decoder_error = error
+            continue
+    if attempts:
+        raise IncorrectKey("IoStore key is incorrect or encryption is unverifiable")
+    if decoder_error is not None:
+        raise UnsupportedFormat(
+            f"IoStore key could not be verified: {decoder_error}"
+        ) from decoder_error
+    if unavailable is not None:
+        raise unavailable
+    raise UnsupportedFormat(
+        "IoStore key cannot be verified: no supported chunk could be decoded"
+    )
+
+
+def check_iostore_key(
+    stream: BinaryIO,
+    size: int,
+    archive_key: ArchiveKey,
+    volumes: OpenVolume,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> bool:
+    """Return true only when a chunk hash proves the supplied IoStore key."""
+    try:
+        directory = read_directory(
+            stream, size, cancelled=cancelled, archive_key=archive_key
+        )
+        if not directory.encrypted or not directory.chunks:
+            return False
+        return _verify_iostore_directory_key(
+            stream, directory, archive_key, volumes, cancelled=cancelled
+        )
+    except IncorrectKey, UnsupportedFormat, OSError, MalformedFormat:
+        return False
+
+
 def iostore_format(
-    inner: Sequence[AudioFormat], limits: AudioLimits = DEFAULT_LIMITS
+    inner: Sequence[AudioFormat],
+    limits: AudioLimits = DEFAULT_LIMITS,
+    *,
+    archive_key: ArchiveKey | None = None,
 ) -> AudioFormat:
     formats = tuple(inner)
     max_head = max((fmt.head_size for fmt in formats), default=0)
@@ -250,7 +412,15 @@ def iostore_format(
         cancelled: Callable[[], bool] | None = None,
         volumes: OpenVolume | None = None,
     ) -> SoundListing:
-        directory = read_directory(stream, size, cancelled=cancelled)
+        directory = read_directory(
+            stream, size, cancelled=cancelled, archive_key=archive_key
+        )
+        if directory.encrypted and directory.chunks:
+            if archive_key is None:
+                raise KeyRequired("Encrypted IoStore container requires a key")
+            _verify_iostore_directory_key(
+                stream, directory, archive_key, volumes, cancelled=cancelled
+            )
         sounds: list[Sound] = []
         soundless: list[Sound] = []
         problems: list[SoundProblem] = []
@@ -282,7 +452,10 @@ def iostore_format(
                             summary,
                         )
                     return
-                span_end = selected[-1][1].disk_offset + selected[-1][1].compressed_size
+                last = selected[-1][1]
+                span_end = last.disk_offset + (
+                    _on_disk_block_size(last.compressed_size, directory.encrypted)
+                )
                 span = span_end - start
                 sound_blocks = tuple(
                     (
@@ -301,6 +474,7 @@ def iostore_format(
                     chunk=entry,
                     blocks=sound_blocks,
                     skip=entry.offset % directory.block_size,
+                    encrypted=directory.encrypted,
                 )
                 head = b""
                 decoded_blocks: dict[int, bytes] = {}
@@ -324,6 +498,8 @@ def iostore_format(
                             sound.size,
                             cancelled=cancelled,
                             decoded_blocks=decoded_blocks,
+                            archive_key=archive_key,
+                            encrypted=directory.encrypted,
                         )
                     except MalformedFormat as error:
                         read_error = error
@@ -375,6 +551,7 @@ def iostore_format(
                             chunk=entry,
                             blocks=sound_blocks,
                             skip=entry.offset % directory.block_size,
+                            encrypted=directory.encrypted,
                         )
                         package_data = bytearray()
                         try:
@@ -388,6 +565,7 @@ def iostore_format(
                                 cancelled=cancelled,
                                 check_temporary_space=False,
                                 decoded_blocks=decoded_blocks,
+                                archive_key=archive_key,
                             )
                         except (MalformedFormat, UnsupportedFormat, OSError) as error:
                             report(entry.path, error, problems, summary)
@@ -424,9 +602,11 @@ def iostore_format(
                                 raise MalformedFormat(
                                     "cooked SoundWave bulk chunk is empty"
                                 )
-                            bulk_end = (
-                                bulk_selected[-1][1].disk_offset
-                                + bulk_selected[-1][1].compressed_size
+                            bulk_end = bulk_selected[-1][1].disk_offset + (
+                                _on_disk_block_size(
+                                    bulk_selected[-1][1].compressed_size,
+                                    directory.encrypted,
+                                )
                             )
                             bulk_span = bulk_end - bulk_start
                             bulk_blocks = tuple(
@@ -448,6 +628,7 @@ def iostore_format(
                                 chunk=bulk_entry,
                                 blocks=bulk_blocks,
                                 skip=bulk_entry.offset % directory.block_size,
+                                encrypted=directory.encrypted,
                             )
                             if bulk_partition != partition:
                                 raise UnsupportedFormat(
@@ -546,6 +727,7 @@ def iostore_format(
                                 cancelled=cancelled,
                                 check_temporary_space=entry.size > SPOOL_MAX_SIZE,
                                 decoded_blocks=decoded_blocks,
+                                archive_key=archive_key,
                             )
                         else:
                             staged = stack.enter_context(
@@ -683,7 +865,9 @@ def iostore_format(
         if not isinstance(entry_sound, IoStoreSound):
             raise MalformedFormat("IoStore sound has no chunk")
         with temporary_writes():
-            _copy_verified(source, entry_sound, write, cancelled=cancelled)
+            _copy_verified(
+                source, entry_sound, write, cancelled=cancelled, archive_key=archive_key
+            )
 
     @contextmanager
     def open_sound(
@@ -708,6 +892,7 @@ def iostore_format(
                     sound.package,
                     package_data.extend,
                     cancelled=cancelled,
+                    archive_key=archive_key,
                 )
                 package = parse_package(bytes(package_data), cancelled=cancelled)
                 if package is None:
@@ -724,6 +909,7 @@ def iostore_format(
                         sound.bulk,
                         staged.write,
                         cancelled=cancelled,
+                        archive_key=archive_key,
                     )
                 staged_size = staged.tell()
                 staged.seek(0)
@@ -741,7 +927,13 @@ def iostore_format(
             raise MalformedFormat("IoStore sound has no chunk")
         with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staged:
             with temporary_writes():
-                _copy_verified(source, sound, staged.write, cancelled=cancelled)
+                _copy_verified(
+                    source,
+                    sound,
+                    staged.write,
+                    cancelled=cancelled,
+                    archive_key=archive_key,
+                )
             staged.seek(0)
             head = staged.read(max_head)
             fmt = claim(formats, sound.key, head)
@@ -771,7 +963,9 @@ def iostore_format(
             <= ARCHIVE_MINIMUM_ENTRY_BYTES
         ):
             return 0
-        directory = read_directory(stream, size, cancelled=cancelled)
+        directory = read_directory(
+            stream, size, cancelled=cancelled, archive_key=archive_key
+        )
         entries = sorted(
             (entry for entry in directory.chunks if entry.error is None),
             key=lambda entry: entry.size,
@@ -810,6 +1004,8 @@ def iostore_format(
                         else max_head,
                         entry.size,
                         cancelled=cancelled,
+                        archive_key=archive_key,
+                        encrypted=directory.encrypted,
                     )
                     if suffix(entry.path) == ".uasset" and sead is not None:
                         if (
@@ -853,6 +1049,22 @@ def iostore_format(
             return (f"{match.group(1)}.utoc", f"{stem}.utoc")
         return (f"{stem}.utoc",)
 
+    def reusable(
+        stream: BinaryIO,
+        size: int,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
+    ) -> bool:
+        encrypted = is_encrypted(stream, size, cancelled=cancelled)
+        if not encrypted:
+            return True
+        if archive_key is None or volumes is None:
+            return False
+        return check_iostore_key(
+            stream, size, archive_key, volumes, cancelled=cancelled
+        )
+
     def matches(head: bytes) -> bool:
         return head.startswith(MAGIC)
 
@@ -868,4 +1080,5 @@ def iostore_format(
         minimum_temporary=minimum_temporary,
         volume_name=volume_name,
         volume_owner=volume_owner,
+        reusable=reusable,
     )

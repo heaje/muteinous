@@ -117,8 +117,12 @@ container reader](../../src/muteinous/plugins/video_games/formats/containers/ios
 [reading guide](../unreal-iostore-reading.md), [unit tests](../../tests/unit/plugins/video_games/formats/test_iostore.py),
 and [scan integration tests](../../tests/integration/plugins/video_games/scanning/test_iostore.py).
 
-Containers without file-name indexes (including the engine's global container),
-encrypted containers and newer versions are unsupported. Signature blocks are
+Containers without file-name indexes (including the engine's global container)
+are usually quiet skipped notes. Encrypted containers without an index are
+reported unsupported; other encrypted containers use the per-installation key.
+See the
+[encrypted-container guide](../unreal-iostore-reading.md#encrypted-containers-404).
+Newer versions remain unsupported. Signature blocks are
 skipped, not verified; chunks spanning partitions are unsupported and overlapping
 chunks are rejected. Cooked assets are not opened. Pak and IoStore Oodle entries
 use optional source-built `muteinous-oozextract`, not a project dependency or a
@@ -339,6 +343,12 @@ parser](../../src/muteinous/plugins/video_games/formats/containers/legacy_packag
 [pak tests](../../tests/unit/plugins/video_games/formats/test_pak_cooked.py), and
 [legacy package
 tests](../../tests/unit/plugins/video_games/formats/test_legacy_package.py).
+
+## Encrypted Unreal IoStore containers (#404)
+
+The implementation and public-reader research are documented in the
+[IoStore guide](../unreal-iostore-reading.md#encrypted-containers-404). Tests
+are synthetic only; no encrypted IoStore container was read from real data.
 
 ## Unreal quiet skips and listing cost (#352)
 

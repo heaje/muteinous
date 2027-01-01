@@ -8,7 +8,7 @@ From a checkout after `task setup`, run:
 
 This developer-only command scans one existing folder, analyzes speech, assesses language, lists word matches using saved settings, asks the context judge about them, plans audio edits and reports filtering coverage. If the scan finds sounds, both pinned speech artifacts—the Parakeet TDT 0.6B v2 int8 recognizer and wav2vec2-base-960h ONNX aligner—must be installed and active under the models root. The default speech gate is a no-op and requires no model. A folder with no sounds needs no speech models. The pinned Phi-4-mini context judge ([setup states](context-judge.md#model-adapters-and-setup)) must also be installed and active there, even when there are no sounds or matches (D176). Use the [download command](download-command.md) to install and select the models, and optionally vgmstream r2168 at `tools/vgmstream/r2168/` under the tools root (Windows x64 only) to decode Wwise, FMOD, FSB, ISACT, and SEAD audio.
 
-By default, settings are stored under `%LOCALAPPDATA%\Muteinous` on Windows (falling back to `~/AppData/Local/Muteinous`), `~/Library/Application Support/Muteinous` on macOS, or `$XDG_DATA_HOME/muteinous` (falling back to `~/.local/share/muteinous`) elsewhere. The files are `censorship-settings.json`, `performance-settings.json`, and `limit-settings.json`; user-supplied pak keys are stored in `archive-keys.json` in the same app data root.
+By default, settings are stored under `%LOCALAPPDATA%\Muteinous` on Windows (falling back to `~/AppData/Local/Muteinous`), `~/Library/Application Support/Muteinous` on macOS, or `$XDG_DATA_HOME/muteinous` (falling back to `~/.local/share/muteinous`) elsewhere. The files are `censorship-settings.json`, `performance-settings.json`, and `limit-settings.json`; user-supplied pak and IoStore keys are stored in `archive-keys.json` in the same app data root.
 
 Options: `--app-root DIR` selects settings; `--models-root DIR` selects installed models; `--tools-root DIR` selects vgmstream; and `--previews DIR` writes previews only to that folder. Preview files contain original game audio. The destination must be outside the scanned folder. Both model and tool roots default to the application root. Settings/model roots inside the selected folder are refused. Job progress is written to stderr.
 
@@ -68,10 +68,10 @@ Speech analysis finishes and its models are released before the judge loads; the
 
 If the judge is missing, corrupt or incompatible, the command says so, shows each match with only `needs context decision` or `no context decision needed`, and exits with status 1. A model that passes verification but cannot load is reported only when a word first needs judging.
 
-## Encrypted pak keys
+## Encrypted pak and IoStore keys
 
-When a scan reports a pak key problem, `muteinous.cli.diagnose` offers a hidden
-key prompt only when standard input is a terminal. It makes up to three
+When a scan reports a pak or IoStore key problem, `muteinous.cli.diagnose`
+offers a hidden key prompt only when standard input is a terminal. It makes up to three
 attempts; pressing Enter skips key entry. A malformed input prints “That entry
 is not a valid archive key.” A validly encoded key that decrypts none of the
 affected archives prints “This key decrypted none of the archives; encryption
@@ -79,8 +79,8 @@ may be unsupported or unverifiable.” EOF or Ctrl+C at the prompt also skips.
 Without a terminal, no prompt is shown; diagnose says to run interactively.
 
 Enter a 256-bit AES key as 64 hexadecimal characters (an optional `0x` prefix
-is accepted) or base64; pak data uses AES-256 ECB. A key is stored only if it
-decrypts checkable content. It is stored in plain text in the per-user
+is accepted) or base64. Pak and IoStore data use AES-256 ECB. A key is stored
+only if it decrypts checkable content. It is stored in plain text in the per-user
 `archive-keys.json` file, associated with the installation folder path; it is
 not encrypted at rest. Moving an installation requires entering the key again.
 Only one key per installation is supported. There is no command-line key
@@ -96,5 +96,5 @@ rescan will not reuse its earlier results. If saving a verified key fails,
 diagnose reports that it could not be saved but continues that run's scan with
 the entered key.
 To remove stored keys, delete `archive-keys.json` from the app data root; this
-removes keys for all installations in that file. Encrypted IoStore remains
-unsupported.
+removes keys for all installations in that file. See the [IoStore guide](unreal-iostore-reading.md#encrypted-containers-404)
+for its verification limits and unsupported cases.

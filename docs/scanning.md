@@ -23,7 +23,8 @@ index and entry SHA-1 values are integrity checks, not authenticity. See the
 
 IoStore `.utoc` indexes use matching `.ucas` data partitions. Their chunk hashes
 cover decompressed data; signature blocks are skipped, not verified. See the
-[Unreal IoStore reading guide](unreal-iostore-reading.md).
+[Unreal IoStore reading guide](unreal-iostore-reading.md), including its
+[encrypted-container behavior](unreal-iostore-reading.md#encrypted-containers-404).
 UE5 streamed Bink Audio SoundWaves in IoStore packages are scanned under their
 `.uasset` identity. Listing reads only the `.uasset`; missing `.ubulk` siblings
 and packages larger than 1 MiB are silently unlisted. See the

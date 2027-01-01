@@ -16,4 +16,6 @@ licensed MIT OR Apache-2.0.
 IoStore container layout and geometry were referenced to CUE4Parse
 (https://github.com/FabianFG/CUE4Parse), licensed Apache-2.0, and cross-checked
 with retoc (https://github.com/trumank/retoc), Copyright (c) 2025 Truman Kilen
-and Archengius, licensed MIT.
+and Archengius, licensed MIT. Encryption behavior was also referenced to
+CUE4Parse, retoc, and UE Viewer (https://github.com/gildor2/UEViewer), licensed
+MIT, Copyright 2022 Konstantin Nosov.

@@ -67,6 +67,7 @@ class Reusable(Protocol):
         size: int,
         *,
         cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
     ) -> bool: ...
 
 
