@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from muteinous.core.scan import ScanFailureKind, ScanResult
+from muteinous.core.scan import ScanFailure, ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -321,12 +321,25 @@ def test_loose_placeholder_sead_and_empty_isb_rescan(tmp_path: Path) -> None:
             on_read=lambda format_id, asset: reads.append((format_id, asset)),
         )
         reads.clear()
+        old_empty_failures = {
+            SourceAssetId("empty.sab::0"): ScanFailure(
+                ScanFailureKind.MALFORMED, "old empty-bank failure"
+            ),
+            SourceAssetId("empty.isb::0"): ScanFailure(
+                ScanFailureKind.MALFORMED, "old empty-bank failure"
+            ),
+        }
+        previous = replace(
+            first,
+            failures={**first.failures, **old_empty_failures},
+            empty_containers={},
+        )
         second = _scan(
             queue,
             namespace,
             root,
             formats,
-            previous=first,
+            previous=previous,
             on_read=lambda format_id, asset: reads.append((format_id, asset)),
         )
     assert first.segments == ()
@@ -339,6 +352,8 @@ def test_loose_placeholder_sead_and_empty_isb_rescan(tmp_path: Path) -> None:
         first.failures[SourceAssetId("damaged.sab")].kind is ScanFailureKind.MALFORMED
     )
     assert not reads
+    assert SourceAssetId("empty.sab::0") not in second.failures
+    assert SourceAssetId("empty.isb::0") not in second.failures
     assert second.empty_containers == first.empty_containers
     assert SourceAssetId("damaged.sab") in second.failures
     assert (
