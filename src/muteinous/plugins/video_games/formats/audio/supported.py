@@ -53,16 +53,18 @@ def audio_formats(
     if decoder is not None:
         decoder = with_time_limit(decoder, float(limits.decoder_timeout_seconds))
     sead = sead_format(decoder, limits)
+    bank = bank_format(decoder, limits)
+    isb = isb_format(decoder, limits)
     # Earlier formats win when more than one format recognizes a candidate.
     inner = (
         AST_FORMAT,
         wem_format(decoder, limits),
-        bank_format(decoder, limits),
+        bank,
         package_format(decoder, limits),
         fsb_format(decoder, limits),
         unity_format(decoder, limits),
         fmod_format(decoder, limits),
-        isb_format(decoder, limits),
+        isb,
         sead,
         WAV_FORMAT,
         WAVC_FORMAT,
@@ -83,7 +85,7 @@ def audio_formats(
         pak_format((*inner, zipped), limits, archive_key=archive_key),
         iostore_format((*inner, zipped), limits),
         craf_format(sead, limits),
-        upk_format(limits),
+        upk_format(bank, isb, limits),
         OPUS_PACKETS_FORMAT,
     )
 
@@ -93,6 +95,6 @@ def audio_formats(
 # samples, including through a decoder or library upgrade. Comments, refactors and
 # code that only writes files do not count. Saved scans and speech from another
 # revision are not reused. Nothing checks this automatically.
-READER_REVISION = 7
+READER_REVISION = 8
 
 AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()

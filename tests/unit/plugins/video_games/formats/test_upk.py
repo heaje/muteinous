@@ -1,9 +1,12 @@
 import io
 import struct
+import sys
+import types
 
 import pytest
 
-from muteinous.plugins.video_games.formats.audio.upk import UPKSound, upk_format
+from muteinous.plugins.video_games.formats.audio.embedded import EmbeddedSound
+from muteinous.plugins.video_games.formats.audio.upk import UPKSound
 from muteinous.plugins.video_games.formats.containers import upk as upk_container
 from muteinous.plugins.video_games.formats.containers.compression import decode_block
 from muteinous.plugins.video_games.formats.containers.upk import read_package
@@ -12,12 +15,22 @@ from muteinous.plugins.video_games.formats.errors import (
     ReadCancelled,
     UnsupportedFormat,
 )
-from tests.support.upk import build_upk, synthetic_ogg
+from tests.support.upk import (
+    audio_less_wave,
+    build_isact_blob,
+    build_upk,
+    build_upk_exports,
+    make_upk_format,
+    streaming_isact,
+    synthetic_ogg,
+    wave_with_isact,
+    wwise_export,
+)
 
 
 def test_reads_synthetic_soundnodewave_listing() -> None:
     source = io.BytesIO(build_upk(b"OggS" + b"x" * 12))
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(source, len(source.getvalue()))
     assert [sound.key for sound in listing.sounds] == ["Wave"]
@@ -25,7 +38,7 @@ def test_reads_synthetic_soundnodewave_listing() -> None:
 
 
 def test_package_head_matching_distinguishes_unreal_generations() -> None:
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     ue4_head = b"\xc1\x83\x2a\x9e" + struct.pack("<i", -7)
     assert not sound_format.matches_head(ue4_head)
     assert sound_format.matches_head(build_upk()[: sound_format.head_size])
@@ -34,7 +47,7 @@ def test_package_head_matching_distinguishes_unreal_generations() -> None:
 @pytest.mark.parametrize("compression", ["zlib", "LZO"])
 def test_reads_compressed_package_tables(compression: str) -> None:
     data = build_upk(b"OggS" + b"x" * 12, compression=compression)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert [sound.key for sound in listing.sounds] == ["Wave"]
@@ -42,7 +55,7 @@ def test_reads_compressed_package_tables(compression: str) -> None:
 
 def test_sound_can_be_read_from_a_fresh_source_after_listing() -> None:
     data = build_upk(synthetic_ogg(24000), compression="zlib")
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing_source = io.BytesIO(data)
     listing = sound_format.sounds(listing_source, len(data))
@@ -58,7 +71,7 @@ def test_sound_can_be_read_from_a_fresh_source_after_listing() -> None:
 
 def test_package_listing_and_sound_read_can_be_cancelled() -> None:
     data = build_upk()
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     with pytest.raises(ReadCancelled):
         sound_format.sounds(io.BytesIO(data), len(data), cancelled=lambda: True)
@@ -101,7 +114,7 @@ def test_corrupt_compressed_block_never_lists_a_sound() -> None:
     block_count = (output_size + 1023) // 1024
     payload_at = stored + 16 + block_count * 8
     data[payload_at] ^= 0xFF
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     try:
         listing = sound_format.sounds(io.BytesIO(data), len(data))
@@ -112,7 +125,7 @@ def test_corrupt_compressed_block_never_lists_a_sound() -> None:
 
 def test_external_bulk_data_returns_references_without_hiding_inline_sound() -> None:
     data = build_upk(external_sounds=2)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert [sound.key for sound in listing.sounds] == ["Wave"]
@@ -136,7 +149,7 @@ def test_byte_property_enum_layouts_preserve_exact_ogg(
         byte_enum=byte_enum,
     )
     source = io.BytesIO(data)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(source, len(data))
     assert len(listing.sounds) == 1
@@ -163,7 +176,7 @@ def test_listing_does_not_decode_audio_only_blocks(
         return decode_block(method, payload, expected, prefix)
 
     monkeypatch.setattr(upk_container, "decode_block", observe)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert listing.sounds
@@ -190,10 +203,14 @@ def test_package_block_entry_budget_is_enforced_before_block_table(
 
 def test_sound_path_limit_refuses_package() -> None:
     data = build_upk(outer_chain=("A" * 600, "B" * 600))
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
-    with pytest.raises(UnsupportedFormat, match="sound path exceeds supported limit"):
-        sound_format.sounds(io.BytesIO(data), len(data))
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    assert any(
+        isinstance(problem.error, UnsupportedFormat)
+        and "sound path exceeds supported limit" in str(problem.error)
+        for problem in listing.problems
+    )
 
 
 def test_sound_export_limit_refuses_package(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -201,7 +218,7 @@ def test_sound_export_limit_refuses_package(monkeypatch: pytest.MonkeyPatch) -> 
         "muteinous.plugins.video_games.formats.audio.upk.MAX_SOUND_EXPORTS", 1
     )
     data = build_upk(duplicate=True)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     with pytest.raises(UnsupportedFormat, match="more sounds than the supported limit"):
         sound_format.sounds(io.BytesIO(data), len(data))
@@ -209,7 +226,7 @@ def test_sound_export_limit_refuses_package(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_non_sound_with_broken_outer_chain_is_ignored() -> None:
     data = build_upk(broken_non_sound_outer=True)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert [sound.key for sound in listing.sounds] == ["Wave"]
@@ -220,7 +237,7 @@ def test_empty_package_has_no_sound() -> None:
     source = io.BytesIO(build_upk(include_sound=False))
     package = read_package(source, len(source.getvalue()))
     assert package.exports
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     data = build_upk(include_sound=False)
     listing = sound_format.sounds(io.BytesIO(data), len(data))
@@ -229,7 +246,7 @@ def test_empty_package_has_no_sound() -> None:
 
 def test_duplicate_sound_paths_are_reported_not_listed() -> None:
     data = build_upk(duplicate=True)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert listing.sounds == ()
@@ -371,7 +388,7 @@ def test_duplicate_sound_problem_is_classified_by_licensee(
     licensee: int, error_type: type[Exception]
 ) -> None:
     data = build_upk(duplicate=True, licensee=licensee)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert listing.sounds == ()
@@ -386,7 +403,7 @@ def test_package_read_failure_while_staging_is_classified_by_licensee(
     licensee: int, error_type: type[Exception], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     data = build_upk(synthetic_ogg(12000), licensee=licensee)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     sound = listing.sounds[0]
@@ -404,7 +421,7 @@ def test_package_read_failure_while_staging_is_classified_by_licensee(
 
 def test_nonzero_licensee_package_still_reads_sound() -> None:
     data = build_upk(synthetic_ogg(12000), licensee=7)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     assert [sound.key for sound in listing.sounds] == ["Wave"]
@@ -412,3 +429,175 @@ def test_nonzero_licensee_package_still_reads_sound() -> None:
     assert sound_format.open_sound is not None
     with sound_format.open_sound(io.BytesIO(data), listing.sounds[0]) as reader:
         assert tuple(reader.blocks())
+
+
+@pytest.mark.parametrize(
+    ("table_gap", "compression_gap", "name_flags", "compression"),
+    [
+        (True, False, True, "none"),
+        (False, True, False, "none"),
+        (True, True, False, "zlib"),
+        (True, False, False, "LZO"),
+    ],
+)
+def test_modified_layout_variants_list_wave(
+    table_gap: bool, compression_gap: bool, name_flags: bool, compression: str
+) -> None:
+    data = build_upk(
+        b"OggS" + b"x" * 12,
+        licensee=7,
+        table_gap=table_gap,
+        compression_gap=compression_gap,
+        name_flags=name_flags,
+        compression=compression,
+    )
+    package = read_package(io.BytesIO(data), len(data))
+    assert package.modified
+    sound_format = make_upk_format()
+    assert sound_format.sounds is not None
+    listing = sound_format.sounds(io.BytesIO(data), len(data))
+    assert [sound.key for sound in listing.sounds] == ["Wave"]
+
+
+def test_modified_oodle_layout_uses_optional_decoder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(
+        sys.modules,
+        "muteinous_oozextract",
+        types.SimpleNamespace(
+            decompress=lambda data, expected: __import__("zlib").decompress(data)
+        ),
+    )
+    data = build_upk(
+        b"OggS" + b"x" * 12,
+        licensee=7,
+        compression_gap=True,
+        name_flags=False,
+        oodle=True,
+    )
+    package = read_package(io.BytesIO(data), len(data))
+    assert package.modified
+    assert package.method == "Oodle"
+    assert package.read(io.BytesIO(data), package.chunks[0].logical, 4) == struct.pack(
+        "<i", len("SoundNodeWave") + 1
+    )
+
+
+def test_embedded_wwise_media_lists_and_copies_exact_bank() -> None:
+    bank_export = wwise_export("Bank", 17)
+    data = build_upk_exports((bank_export,))
+    bank = bank_export[4][24:]
+    fmt = make_upk_format()
+    assert fmt.sounds is not None and fmt.copy_entry is not None
+    listing = fmt.sounds(io.BytesIO(data), len(data))
+    assert [item.key for item in listing.sounds] == ["Bank::17"]
+    assert isinstance(listing.sounds[0], EmbeddedSound)
+    copied = bytearray()
+    fmt.copy_entry(io.BytesIO(data), listing.sounds[0].entry, copied.extend)
+    assert bytes(copied) == bank
+
+
+def test_isact_wave_and_index_bank_resolve_forward_and_backward_references() -> None:
+    inline = wave_with_isact(build_isact_blob())
+    listing = make_upk_format().sounds
+    assert listing is not None
+    data = build_upk_exports((inline,))
+    result = listing(io.BytesIO(data), len(data))
+    assert [sound.key for sound in result.sounds] == ["Wave::0"], result.problems
+    assert not result.problems
+
+    index_bank = streaming_isact(build_isact_blob(index_only=True))
+    for exports in (
+        (audio_less_wave(objects=(2,)), index_bank),
+        (index_bank, audio_less_wave(objects=(1,))),
+    ):
+        data = build_upk_exports(exports)
+        result = listing(io.BytesIO(data), len(data))
+        assert not result.sounds
+        assert not result.problems
+        assert result.banks == ("Bank",)
+
+
+def test_audio_less_wave_import_and_unmatched_wave_contract() -> None:
+    no_audio = build_upk_exports((audio_less_wave(),))
+    fmt = make_upk_format()
+    assert fmt.sounds is not None
+    result = fmt.sounds(io.BytesIO(no_audio), len(no_audio))
+    assert len(result.problems) == 1
+    assert "no supported PC audio" in str(result.problems[0].error)
+
+    imports = (("Pkg", 0), ("Group", -2), ("Bank", -3))
+    referenced = build_upk_exports((audio_less_wave(objects=(-4,)),), imports=imports)
+    result = fmt.sounds(io.BytesIO(referenced), len(referenced))
+    assert not result.problems
+    assert result.references[0].banks == ("Pkg.Group.Bank",)
+
+
+@pytest.mark.parametrize(
+    ("export", "message"),
+    [
+        (
+            (
+                "WwiseBank",
+                "Bank",
+                0,
+                (),
+                bytes(8) + struct.pack("<IIII", 0, 4096, 4096, 0) + b"BKHD",
+            ),
+            "Wwise bank exceeds",
+        ),
+        (
+            streaming_isact(build_isact_blob(malformed_size=True)),
+            "ISACT RIFF chunk exceeds",
+        ),
+    ],
+)
+def test_embedded_banks_exceeding_export_are_reported(
+    export: tuple[str, str, int, tuple[int, ...], bytes], message: str
+) -> None:
+    data = build_upk_exports((export,))
+    fmt = make_upk_format()
+    assert fmt.sounds is not None
+    result = fmt.sounds(io.BytesIO(data), len(data))
+    assert not result.sounds
+    assert any(message in str(problem.error) for problem in result.problems)
+
+
+def test_modified_empty_and_oodle_packages_and_cutoff_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fmt = make_upk_format()
+    assert fmt.sounds is not None
+    empty = build_upk_exports((), empty=True, licensee=7)
+    result = fmt.sounds(io.BytesIO(empty), len(empty))
+    assert not result.sounds and not result.problems
+
+    modified = bytearray(build_upk(b"OggS" + bytes(12), licensee=7, table_gap=True))
+    struct.pack_into("<H", modified, 6, 0)
+    with pytest.raises((MalformedFormat, UnsupportedFormat)):
+        read_package(io.BytesIO(modified), len(modified))
+
+    oodle = build_upk(b"OggS" + bytes(12), licensee=7, oodle=True)
+    monkeypatch.delitem(sys.modules, "muteinous_oozextract", raising=False)
+    with pytest.raises(UnsupportedFormat, match="muteinous-oozextract"):
+        read_package(io.BytesIO(oodle), len(oodle))
+
+    standard = build_upk(b"OggS" + bytes(12), compression="zlib", two_chunks=True)
+    modified_package = build_upk(
+        b"OggS" + bytes(12),
+        compression="zlib",
+        two_chunks=True,
+        licensee=7,
+        table_gap=True,
+    )
+    messages: list[str] = []
+    for package_data in (standard, modified_package):
+        package = read_package(io.BytesIO(package_data), len(package_data))
+        assert len(package.chunks) == 2
+        cut = package.chunks[1].stored
+        truncated = package_data[:cut]
+        with pytest.raises(MalformedFormat, match="cut off") as error:
+            read_package(io.BytesIO(truncated), len(truncated))
+        messages.append(str(error.value))
+    assert messages[0] == messages[1]

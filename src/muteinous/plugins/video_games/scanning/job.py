@@ -7,7 +7,7 @@ import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import ExitStack
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import BinaryIO, cast
 
 from muteinous.core.filtering.language import LanguagePortion, with_language_evidence
@@ -357,6 +357,7 @@ def submit_scan(
         enumeration_failures: dict[str, ScanFailure] = {}
         reference_map: dict[SourceAssetId, tuple[SoundReference, ...]] = {}
         listed_locations: dict[SourceAssetId, list[tuple[str, tuple[int, int]]]] = {}
+        listed_banks: set[str] = set()
         history = (
             previous
             if previous is not None
@@ -665,6 +666,10 @@ def submit_scan(
                                 )
                             release = listing.release
                             container_references = listing.references
+                            stem = PurePosixPath(str(asset)).stem.casefold()
+                            for bank_path in listing.banks:
+                                listed_banks.add(bank_path.casefold())
+                                listed_banks.add(f"{stem}.{bank_path.casefold()}")
                             for problem in listing.problems:
                                 failure_key = SourceAssetId(f"{asset}::{problem.key}")
                                 if isinstance(problem.error, OSError):
@@ -1219,6 +1224,7 @@ def submit_scan(
                 listed_locations,
                 reference_map,
                 cancelled=lambda: context.cancelled,
+                banks=listed_banks,
             )
         )
         reason = validate_scan_plan(submitted, check_original)
