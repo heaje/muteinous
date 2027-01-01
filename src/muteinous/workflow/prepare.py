@@ -950,6 +950,7 @@ def write_prepared(
         needed += sum(
             2 * sum(item.size for item in mod.files)
             + sum(item.size for item in mod.files if item.sound is not None)
+            + sum(patch.size for item in mod.files for patch in item.sead)
             for mod in checked_pak.mods
         )
     vpk_archives: set[str] = set()

@@ -24,6 +24,11 @@ from muteinous.plugins.video_games.formats.audio.pak_copies import (
     plan_pak_copies,
 )
 from muteinous.plugins.video_games.formats.audio.pak_mod import write_pak_mod
+from muteinous.plugins.video_games.formats.audio.pak_sead import (
+    index_pak_sead,
+    merge_pak_plans,
+    plan_pak_sead,
+)
 from muteinous.plugins.video_games.formats.audio.wwise_copies import CopyProblem
 from muteinous.plugins.video_games.formats.containers.pak import (
     PakDirectory,
@@ -50,12 +55,25 @@ class PakCheck:
 
 
 def pak_parts(sid: str, native_encoding: str) -> tuple[str, str] | None:
-    if not sid.startswith("pak:") or native_encoding != "vorbis":
+    if not sid.startswith("pak:"):
         return None
     path, separator, key = sid[4:].partition("::")
-    if not path or not separator or not key or "::" in key:
+    if not path or not separator or not key:
         return None
-    return path, key
+    if native_encoding == "vorbis":
+        return None if "::" in key else (path, key)
+    if native_encoding.startswith("sead-"):
+        entry, material_separator, material = key.rpartition("::")
+        if (
+            material_separator
+            and entry
+            and "::" not in entry
+            and material.startswith("0/")
+            and material[2:].isdigit()
+            and int(material[2:]) > 0
+        ):
+            return path, key
+    return None
 
 
 def target_map(review: Review, segment_ids: Iterable[str]) -> dict[str, PakTarget]:
@@ -67,7 +85,15 @@ def target_map(review: Review, segment_ids: Iterable[str]) -> dict[str, PakTarge
         audio = preview.audio if preview is not None else None
         if parts is not None and audio is not None and audio.instruction is not None:
             targets[sid] = PakTarget(
-                parts[0], parts[1], metadata.pcm, audio.instruction
+                parts[0],
+                parts[1].rpartition("::")[0]
+                if metadata.native_encoding.startswith("sead-")
+                else parts[1],
+                metadata.pcm,
+                audio.instruction,
+                int(parts[1].rpartition("::")[2][2:])
+                if metadata.native_encoding.startswith("sead-")
+                else 0,
             )
     return targets
 
@@ -80,11 +106,14 @@ def pak_checker(
 ) -> Callable[[Mapping[str, PakTarget]], PakCheck]:
     view: OriginalView | None = None
     cached_index: PakIndex | None = None
+    cached_sead = None
+    files: tuple[tuple[str, Path], ...] = ()
+    unreadable: tuple[str, ...] = ()
     sizes: dict[str, int] = {}
     digests: dict[tuple[str, str, int, int], bytes] = {}
 
     def check(targets: Mapping[str, PakTarget]) -> PakCheck:
-        nonlocal view, cached_index
+        nonlocal view, cached_index, cached_sead, files, unreadable
         if cached_index is None:
             view = OriginalView(game, app_root)
             files, unreadable = installation_files(game, view)
@@ -96,21 +125,54 @@ def pak_checker(
             )
             sizes.update((relative, path.stat().st_size) for relative, path in files)
         assert view is not None and cached_index is not None
+        ogg_targets = {
+            sid: target for sid, target in targets.items() if target.material == 0
+        }
+        sead_targets = {
+            sid: target for sid, target in targets.items() if target.material > 0
+        }
         plan = plan_pak_copies(
             cached_index,
-            targets,
+            ogg_targets,
             lambda relative: view.path(Path(relative)),
             archive_key=archive_key,
             cancelled=cancelled,
             digests=digests,
         )
+        unchecked = cached_index.unchecked
+        if sead_targets:
+            if cached_sead is None:
+                assert view is not None
+                cached_sead = index_pak_sead(
+                    cached_index,
+                    files,
+                    unreadable=unreadable,
+                    archive_key=archive_key,
+                    cancelled=cancelled,
+                )
+            sead_plan = plan_pak_sead(
+                cached_index,
+                cached_sead,
+                sead_targets,
+                lambda relative: view.path(Path(relative)),
+                archive_key=archive_key,
+                cancelled=cancelled,
+            )
+            plan = merge_pak_plans(plan, sead_plan)
+            unchecked = tuple(
+                sorted(
+                    set(unchecked)
+                    | set(cached_sead.unchecked)
+                    | set(cached_sead.loose.unchecked)
+                )
+            )
         return PakCheck(
             plan.problems,
             plan.mods,
             plan.edits,
             plan.instructions,
             dict(sizes),
-            cached_index.unchecked,
+            unchecked,
             plan.destinations,
         )
 
