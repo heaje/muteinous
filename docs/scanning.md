@@ -46,16 +46,19 @@ then suffix and passed to existing readers. Segment IDs are
 `p3a:<archive path>::<entry name>`; bank sounds add `::<bank sound key>`.
 Nested archives are refused. See the [P3A reading guide](p3a-reading.md).
 
-UE3 packages are read in place for supported `SoundNodeWave` PC audio, with
-segment IDs `upk:<package path>::<export path>`. Chained Wwise files use
-`wwise-chain:<path>::<0-based stream number>`; a single Wwise stream retains
-its ordinary WEM identity. See the [UE3 package guide](unreal-package-reading.md)
-and [Wwise reading guide](wwise-reading.md).
+UE3 packages are read in place for supported wave audio and Wwise or ISACT
+banks embedded in exports. Wave sounds use
+`upk:<package path>::<export path>`; bank sounds include their media or sound
+index. Chained Wwise files use `wwise-chain:<path>::<0-based stream number>`;
+a single Wwise stream retains its ordinary WEM identity. See the
+[UE3 package guide](unreal-package-reading.md) and
+[Wwise reading guide](wwise-reading.md).
 
-After all files are processed, sounds that a package keeps in another file are
-checked against the sounds actually listed. Unmatched sounds are reported per
-package as unsupported; nothing is followed or saved. Such packages are listed
-again on every rescan, while reused sounds are not decoded again. See the
+After all files are processed, references to audio in another file are checked
+against audio actually listed, including bank exports found in scanned
+packages. Unmatched sounds are reported per package as unsupported; references
+are not followed or saved. Cross-referencing packages are listed again on every
+rescan, while reusable sounds are not decoded again. See the
 [UE3 package guide](unreal-package-reading.md).
 
 CRAF archives are searched in place for raw or zlib-compressed SEAD banks;

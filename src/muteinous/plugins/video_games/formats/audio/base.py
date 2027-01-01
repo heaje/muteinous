@@ -133,6 +133,7 @@ class SoundReference:
     path: str
     size: int
     offset: int
+    banks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +160,7 @@ class SoundListing:
     release: Callable[[], None] | None = dataclass_field(default=None, compare=False)
     soundless: tuple[Sound, ...] = ()
     references: tuple[SoundReference, ...] = ()
+    banks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
