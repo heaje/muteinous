@@ -98,6 +98,14 @@ separate confirmation for unproven loading still applies. The
 maintainer's decision is to try in-place silencing, not codec replacement;
 game acceptance is unverified, and changing real game files for a test still
 needs separate approval. See the [Wwise writing guide](wwise-reading.md#writing-censored-audio-back).
+SEAD HCA writing is experimental and limited to eligible loose `.sab`/`.mab`
+banks and supported Unreal pak entries. Loose banks are saved and replaced in
+place through the shared installer; Restore puts them back. Pak sources are
+unchanged; a sibling mod pak carries the changed entry. Unsafe copies,
+unreadable files or archives that could hide a bank, and loose banks alongside
+a pak or recognized archive block affected lines. CRAF, IoStore, ZIP, VPK, P3A
+and other archive-contained SEAD banks are not writable. See the
+[SEAD writing guide](fmod-isact-sead-reading.md#writing-censored-audio-back).
 UE3 package writing replaces the package with its original saved for Restore;
 the whole package is staged, so disk space follows package size. A compressed
 package, an identical sound copy that cannot be changed with it, or any

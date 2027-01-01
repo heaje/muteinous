@@ -42,6 +42,8 @@ The [2026-12-31 Ogg Vorbis writing amendment (#470)](decisions-amendments-decemb
 
 The [2026-12-31 compressed Wwise Vorbis amendment (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469) refines D05; implementation details and game acceptance remain unverified. D135 is unchanged.
 
+The [2026-12-31 SEAD HCA amendment (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521) refines D05; game acceptance remains unverified.
+
 The [2026-12-31 plan and Apply freshness amendment (#519)](decisions-amendments-december.md#amendment-2026-12-31-refuse-plan-and-apply-after-speech-relevant-game-changes-519) refines D142; implementation evidence is synthetic only.
 
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
@@ -119,7 +121,7 @@ Coverage: [D04](decision-coverage-native-boundaries.md#d04).
 
 Coverage: [D05](decision-coverage-native-boundaries.md#d05).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [12-31 Ogg Vorbis (#470)](decisions-amendments-december.md#amendment-2026-12-31-censor-ogg-vorbis-by-silencing-packets-470) · [12-31 compressed Wwise Vorbis (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469) · [12-31 SEAD HCA (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521).
 
 ### [D06 — Bounded temporary WAV workflow](decisions-native-boundaries.md#d06--bounded-temporary-wav-workflow)
 

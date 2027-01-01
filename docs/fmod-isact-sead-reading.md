@@ -87,6 +87,56 @@ on all exits.
 
 Synthetic tests use a stand-in decoder and do not show that real media decodes.
 
+## Writing censored audio back
+
+SEAD writing is experimental and supports only HCA sounds in little-endian
+`sabf`/`mabf` banks (`.sab`/`.mab`): codec 7, HCA versions `0x0101`–`0x0103`
+or `0x0200`, constant bit rate, no cipher, and SEAD encryption flag 0. Material
+channels, sample rate and length must agree with the HCA header. Ogg Vorbis,
+PCM, ADPCM, encrypted, big-endian and v3 HCA are refused. SEAD banks inside
+CRAF, IoStore, ZIP, VPK, P3A or any other archive are not writable.
+
+The writer silences in place; it does not encode or re-encode, use an encoder,
+or add a dependency. HCA frames contain 1024 samples. Frames under a censored
+span are replaced by silent frames with sync, zero payload and CRC. This may
+silence up to about 30 ms on either side of the word. Bank size, codec, rate,
+channels, sample count and metadata remain unchanged. The staged bank is
+reread: bytes outside replaced frames must match, PyAV's FFmpeg HCA decoder
+must decode the replaced frames, censored spans must be exactly zero, and
+audio away from the spans must be identical.
+
+Identical frame data found in another bank, loose or in a pak, must be included
+among the censored lines or the line is refused. Unreadable files or archives
+that could hide a bank refuse the lines; differently stored copies are not
+found. A loose bank is refused when the installation also has a pak or another
+recognized archive. Many banks are still unwritable because they are inside
+archives this writer cannot change. For a writable loose bank, the original is
+saved and the bank replaced in place by the shared installer; there is no mod
+route for loose banks. Restore puts it back.
+
+For eligible SEAD banks in Unreal paks, whether cooked `.uexp` assets or direct
+`.sab`/`.mab` entries, a sibling `<name>_muteinous_999_P.pak` carries the
+changed entry. Cooked assets include their `.uasset` and `.ubulk`; source paks
+are unchanged. This is the Ogg pak-mod route and one mod pak can hold both
+formats. The route is selected from engine files, never a game name.
+
+For SEAD only, a pak with an encrypted index is accepted when the user's
+archive key is saved. The generated mod pak is unencrypted and uses a legacy
+index. Encrypted entries and signed paks remain refused; Ogg lines still refuse
+encrypted indexes. This exception is an implementation choice by an AI agent
+session and is open to the maintainer's override. It relies on an earlier
+maintainer tool's SEAD mod having passed an in-game test (#471), and that
+tool's unencrypted legacy-index mod pak having loaded there. Loading is
+unproven elsewhere; the installer asks for confirmation when mod loading is
+unproven.
+
+**EXPERIMENTAL:** no game has been confirmed to accept Muteinous output. The
+earlier maintainer tool's in-game success (#471) was not Muteinous output, and
+the in-game test remains open. A small read-only sample held unencrypted HCA
+2.0 (mono 48 kHz, stereo 44.1 kHz) and empty placeholders; frame silencing in
+memory on 60 streams decoded to exact silence with unchanged audio outside the
+margin. No game was changed or run. See the [#521 decision record](architecture/decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521).
+
 ## SEAD header variants
 
 A `.sab` or `.mab` file that does not begin with `sabf` or `mabf` is not read as

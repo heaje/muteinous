@@ -68,6 +68,13 @@ selected; unreadable or recognized archive/bundle content blocks XWB lines.
 There is no mod route, and game acceptance is unverified. See the
 [XWB writing guide](../../../../docs/xwb-reading.md#writing-censored-audio-back).
 
+CLI preparation also supports experimental in-place silence censorship of
+eligible SEAD HCA sounds in loose banks and Unreal pak entries. Loose banks use
+the shared installer and Restore; pak entries go in a sibling mod pak, leaving
+source paks unchanged. Unsupported codecs/layouts, unsafe copies, and
+unsearchable archives are refused. No game has been confirmed to accept
+Muteinous output. See the [SEAD writing guide](../../../../docs/fmod-isact-sead-reading.md#writing-censored-audio-back).
+
 CRAF archives are searched in place for SEAD banks; see the
 [CRAF reading guide](../../../../docs/craf-reading.md). No app screen uses this
 reader yet.
