@@ -36,6 +36,7 @@ from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
 from muteinous.plugins.video_games.formats.audio.reading import copy_exact
 from muteinous.plugins.video_games.formats.audio.temporary import temporary_directory
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     DecoderUnavailable,
     MalformedFormat,
     ReadCancelled,
@@ -132,10 +133,10 @@ def decode_acm(
         if produced >= total:
             break
     if produced < total:
-        raise MalformedFormat("ACM stream ended before its sample count")
+        raise DecodeFailed("ACM stream ended before its sample count")
     required = max(0, expected_bytes - emitted)
     if len(values) < required:
-        raise MalformedFormat("ACM stream ended before its sample count")
+        raise DecodeFailed("ACM stream ended before its sample count")
     if required:
         del values[required:]
         yield bytes(values)
@@ -305,7 +306,7 @@ class ACMReader:
                     decoded = self._decode_pyav(
                         source, Path(directory), header, cancelled
                     )
-                except MalformedFormat:
+                except MalformedFormat, DecodeFailed:
                     pass
             if decoded is None:
                 held = acm_held_samples(source, header, cancelled)
@@ -321,7 +322,7 @@ class ACMReader:
                         decoded = self._decode_pyav(
                             source, Path(directory), header, cancelled
                         )
-                    except MalformedFormat:
+                    except MalformedFormat, DecodeFailed:
                         pass
                 if decoded is None:
                     decoded = self._decode_vgmstream(
@@ -391,7 +392,7 @@ class ACMReader:
             raise UnsupportedFormat(str(error)) from error
         except ToolError as error:
             raise_if_temporary_space_exhausted()
-            raise MalformedFormat(str(error)) from error
+            raise DecodeFailed(str(error)) from error
         if "InterPlay ACM" not in decoded.source_format:
             raise UnsupportedFormat("vgmstream did not identify InterPlay ACM")
         if decoded.pcm.rate != header.rate or decoded.pcm.representation != "s16":

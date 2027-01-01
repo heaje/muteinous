@@ -32,6 +32,7 @@ from muteinous.plugins.video_games.formats.audio.xbox_adpcm import (
     find_sounds as find_xbox_adpcm,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -687,20 +688,22 @@ class OpusPacketsReader:
             for data in decoded():
                 frames += len(data) // self.info.frame_bytes
                 if frames > self.info.frames:
-                    raise MalformedFormat(
+                    raise DecodeFailed(
                         "Decoded Opus frame count differs from packet count"
                     )
                 for offset in range(0, len(data), BLOCK_FRAMES * self.info.frame_bytes):
                     yield data[offset : offset + BLOCK_FRAMES * self.info.frame_bytes]
             if frames != self.info.frames:
-                raise MalformedFormat(
-                    "Decoded Opus frame count differs from packet count"
-                )
+                raise DecodeFailed("Decoded Opus frame count differs from packet count")
 
         try:
             yield from checked_blocks(self.info, bounded())
+        except MalformedFormat, UnsupportedFormat:
+            raise
         except ValueError as error:
-            raise MalformedFormat("Invalid decoded Opus PCM block") from error
+            raise DecodeFailed(
+                "Audio decoder output was rejected as Opus PCM"
+            ) from error
 
     def close(self) -> None:
         """The caller owns the stream."""

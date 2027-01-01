@@ -41,6 +41,7 @@ from muteinous.plugins.video_games.formats.audio.temporary import (
     temporary_directory,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     DecoderUnavailable,
     MalformedFormat,
     ReadCancelled,
@@ -190,7 +191,7 @@ class StagedVgmstreamBank(StagedBank):
                 raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
                 raise_if_temporary_space_exhausted()
-                raise MalformedFormat(str(error)) from error
+                raise DecodeFailed(str(error)) from error
         if count > MAX_BANK_SOUNDS:
             raise UnsupportedFormat("subsong count exceeds supported limit")
         self._total = count
@@ -219,7 +220,7 @@ class StagedVgmstreamBank(StagedBank):
                 if isinstance(error, ToolLimitExceeded):
                     raise UnsupportedFormat(str(error)) from error
                 raise_if_temporary_space_exhausted()
-                raise MalformedFormat(str(error)) from error
+                raise DecodeFailed(str(error)) from error
             else:
                 assert isinstance(value, DecodedWave)
                 try:
@@ -312,7 +313,7 @@ class StagedVgmstreamBank(StagedBank):
                 raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
                 raise_if_temporary_space_exhausted()
-                raise MalformedFormat(str(error)) from error
+                raise DecodeFailed(str(error)) from error
 
     def close(self) -> None:
         if self._first is not None and self._first[0] is not None:

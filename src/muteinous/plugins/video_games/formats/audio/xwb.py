@@ -24,6 +24,7 @@ from muteinous.plugins.video_games.formats.audio.decode import interleaved
 from muteinous.plugins.video_games.formats.audio.wav import WAV_FORMAT
 from muteinous.plugins.video_games.formats.containers.xwb import read_xwb
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -255,7 +256,7 @@ def _open_xwma(joined: _Joined, sound: XWBSound) -> tuple[Any, Any]:
         container = av.open(joined, format="xwma")
         if not container.streams.audio:
             container.close()
-            raise MalformedFormat("XWB xWMA has no audio stream")
+            raise DecodeFailed("Audio decoder returned no XWB xWMA audio stream")
         audio_stream = container.streams.audio[0]
         context = audio_stream.codec_context
         if (
@@ -266,12 +267,12 @@ def _open_xwma(joined: _Joined, sound: XWBSound) -> tuple[Any, Any]:
             or not context.extradata
         ):
             container.close()
-            raise MalformedFormat("XWB xWMA decoder setup disagrees with bank")
+            raise DecodeFailed("XWB xWMA decoder setup disagrees with bank")
         return container, audio_stream
     except MalformedFormat, UnsupportedFormat:
         raise
     except (av.error.FFmpegError, ValueError, IndexError) as error:
-        raise MalformedFormat("Invalid XWB xWMA decoder setup") from error
+        raise DecodeFailed("Audio decoder refused the XWB xWMA setup") from error
 
 
 class _XWMAReader:
@@ -290,7 +291,7 @@ class _XWMAReader:
         self.header = _xwma_header(sound)
         decoded = self._count_frames()
         if decoded == 0:
-            raise MalformedFormat("XWB xWMA decoded no frames")
+            raise DecodeFailed("XWB xWMA decoder produced no frames")
         frames = (
             min(decoded, sound.expected_frames) if sound.expected_frames else decoded
         )
@@ -313,7 +314,9 @@ class _XWMAReader:
         except ReadCancelled:
             raise
         except av.error.FFmpegError as error:
-            raise MalformedFormat("Invalid XWB xWMA packet") from error
+            raise DecodeFailed(
+                "Audio decoder could not decode an XWB xWMA packet"
+            ) from error
         finally:
             container.close()
 
@@ -327,7 +330,7 @@ class _XWMAReader:
                 self._check()
                 data = interleaved(frame)
                 if frame.format.name not in ("flt", "fltp"):
-                    raise MalformedFormat("XWB xWMA decoder did not produce float PCM")
+                    raise DecodeFailed("XWB xWMA decoder did not produce float PCM")
                 count = len(data) // self.info.frame_bytes
                 take = min(count, self.info.frames - emitted)
                 output_size = take * self.info.frame_bytes
@@ -344,11 +347,13 @@ class _XWMAReader:
                 if emitted >= self.info.frames:
                     break
             if emitted != self.info.frames:
-                raise MalformedFormat("XWB xWMA decoded fewer frames than expected")
+                raise DecodeFailed("XWB xWMA decoded fewer frames than expected")
         except MalformedFormat, ReadCancelled:
             raise
         except av.error.FFmpegError as error:
-            raise MalformedFormat("Invalid XWB xWMA packet") from error
+            raise DecodeFailed(
+                "Audio decoder could not decode an XWB xWMA packet"
+            ) from error
         finally:
             container.close()
 

@@ -25,12 +25,13 @@ def _decoder(tmp_path: Path, failing: bool) -> VgmstreamDecoder:
     )
 
 
-def test_scan_rescans_malformed_decoder_failures_as_unsupported(
+def test_scan_reports_decoder_failures_as_unsupported(
     tmp_path: Path,
 ) -> None:
     root = tmp_path / "install"
     root.mkdir()
     (root / "voice.wem").write_bytes(build_wem())
+    (root / "truncated.wem").write_bytes(build_wem()[:-1])
     (root / "music.bank").write_bytes(fmod_container([fsb5()]))
 
     def verified(_provider: object, _source: object, _root: object) -> None:
@@ -51,10 +52,8 @@ def test_scan_rescans_malformed_decoder_failures_as_unsupported(
         assert isinstance(failed, ScanResult)
         assert "voice.wem" in failed.failures
         assert any(key.startswith("music.bank") for key in failed.failures)
-        assert all(
-            failure.kind == ScanFailureKind.MALFORMED
-            for failure in failed.failures.values()
-        )
+        assert failed.failures["voice.wem"].kind == ScanFailureKind.UNSUPPORTED
+        assert failed.failures["truncated.wem"].kind == ScanFailureKind.MALFORMED
 
         limited_job = submit_scan(
             queue,
@@ -69,8 +68,8 @@ def test_scan_rescans_malformed_decoder_failures_as_unsupported(
         assert isinstance(limited, ScanResult)
         assert "voice.wem" in limited.failures
         assert any(key.startswith("music.bank") for key in limited.failures)
-        for failure in limited.failures.values():
-            assert failure.kind == ScanFailureKind.UNSUPPORTED
-            assert "44 bytes output limit" in failure.detail
+        assert limited.failures["voice.wem"].kind == ScanFailureKind.UNSUPPORTED
+        assert "44 bytes output limit" in limited.failures["voice.wem"].detail
+        assert limited.failures["truncated.wem"].kind == ScanFailureKind.MALFORMED
     finally:
         queue.close()

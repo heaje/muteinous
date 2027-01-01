@@ -31,6 +31,7 @@ from muteinous.plugins.video_games.formats.audio.wav_compressed import (
     WAVCompressedReader,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -101,7 +102,7 @@ class WAVReader:
                     self._copy, mode="r", format="wav", options=_PROBE_OPTIONS
                 ) as container:
                     if len(container.streams.audio) == 0:
-                        raise MalformedFormat("WAV has no audio stream")
+                        raise DecodeFailed("Audio decoder returned no WAV audio stream")
                     audio_stream = container.streams.audio[0]
                     codec_context = audio_stream.codec_context
                     if codec_context is None or codec_context.name is None:
@@ -114,8 +115,8 @@ class WAVReader:
                     rate = codec_context.sample_rate
                     channels = codec_context.channels
                     if rate is None or channels is None:
-                        raise MalformedFormat(
-                            "WAV stream has incomplete audio parameters"
+                        raise DecodeFailed(
+                            "Audio decoder returned incomplete WAV audio parameters"
                         )
                     frames = (
                         0
@@ -143,7 +144,9 @@ class WAVReader:
             except UnsupportedFormat, MalformedFormat:
                 raise
             except (av.error.FFmpegError, IndexError, ValueError) as error:
-                raise MalformedFormat("Invalid WAV data") from error
+                raise DecodeFailed(
+                    "Audio decoder could not decode the WAV data"
+                ) from error
         except BaseException:
             with temporary_writes():
                 self._copy.close()
@@ -204,7 +207,7 @@ class WAVReader:
                 self._copy, mode="r", format="wav", options=_PROBE_OPTIONS
             ) as container:
                 if len(container.streams.audio) == 0:
-                    raise MalformedFormat("WAV has no audio stream")
+                    raise DecodeFailed("Audio decoder returned no WAV audio stream")
                 stream = container.streams.audio[0]
                 frame_bytes = self.info.frame_bytes
                 pending = bytearray()
@@ -224,11 +227,11 @@ class WAVReader:
                     emitted += len(pending) // frame_bytes
                     yield bytes(pending)
                 if emitted != self.info.frames:
-                    raise MalformedFormat("Decoder output differs from WAV frame count")
+                    raise DecodeFailed("Decoder output differs from WAV frame count")
         except MalformedFormat:
             raise
         except av.error.FFmpegError as error:
-            raise MalformedFormat("Invalid WAV data") from error
+            raise DecodeFailed("Audio decoder could not decode the WAV data") from error
 
     def _decode_count(self, container: Any, stream: Any) -> int:
         self._check()
@@ -238,7 +241,7 @@ class WAVReader:
                 self._check()
                 count += frame.samples
         except av.error.FFmpegError as error:
-            raise MalformedFormat("Invalid WAV data") from error
+            raise DecodeFailed("Audio decoder could not decode the WAV data") from error
         return count
 
     @property

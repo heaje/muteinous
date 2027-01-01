@@ -8,7 +8,7 @@ from muteinous.infrastructure.tools.vgmstream import DecodeLimits, VgmstreamDeco
 from muteinous.plugins.video_games.formats.audio.staged import bank_stage
 from muteinous.plugins.video_games.formats.audio.wem import WEMReader
 from muteinous.plugins.video_games.formats.errors import (
-    MalformedFormat,
+    DecodeFailed,
     UnsupportedFormat,
 )
 from tests.support.audio_banks import fsb5
@@ -85,22 +85,22 @@ def test_bank_count_timeout_is_unsupported(tmp_path: Path) -> None:
         bank.close()
 
 
-def test_real_wem_decoder_failure_remains_malformed(tmp_path: Path) -> None:
+def test_real_wem_decoder_failure_is_unsupported(tmp_path: Path) -> None:
     decoder = _decoder(tmp_path, "fail", DecodeLimits())
     data = build_wem()
-    with pytest.raises(MalformedFormat, match="exited unsuccessfully"):
+    with pytest.raises(DecodeFailed, match="exited unsuccessfully"):
         WEMReader(io.BytesIO(data), len(data), decoder=lambda: decoder)
 
 
 @pytest.mark.parametrize("operation", ["count", "open"])
-def test_real_bank_decoder_failure_remains_malformed(
+def test_real_bank_decoder_failure_is_unsupported(
     tmp_path: Path, operation: str
 ) -> None:
     decoder = _decoder(tmp_path, "fail", DecodeLimits())
     data = fsb5()
     bank = bank_stage(".fsb", "fsb", lambda: decoder)(io.BytesIO(data), len(data))
     try:
-        with pytest.raises(MalformedFormat, match="exited unsuccessfully"):
+        with pytest.raises(DecodeFailed, match="exited unsuccessfully"):
             bank.count() if operation == "count" else bank.open(1)
     finally:
         bank.close()

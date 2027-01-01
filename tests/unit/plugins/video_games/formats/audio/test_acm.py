@@ -11,6 +11,7 @@ from muteinous.plugins.video_games.formats.audio.acm import (
 )
 from muteinous.plugins.video_games.formats.audio.wavc import WAVCReader
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     DecoderUnavailable,
     MalformedFormat,
     ReadCancelled,
@@ -30,6 +31,19 @@ def test_raw_acm_pyav_matches_wavc() -> None:
     assert b"".join(reader.blocks()) == b"".join(
         WAVCReader(io.BytesIO(wrapped), len(wrapped)).blocks()
     )
+
+
+def test_decoder_failure_uses_vgmstream_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = build_wavc()[28:]
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise DecodeFailed("synthetic in-process decoder failure")
+
+    monkeypatch.setattr(ACMReader, "_decode_pyav", staticmethod(fail))
+    reader = ACMReader(io.BytesIO(raw), len(raw), decoder=stand_in_provider())
+    assert reader.info.frames > 0
 
 
 def test_oversized_block_falls_back_and_uses_header_channel_framing() -> None:

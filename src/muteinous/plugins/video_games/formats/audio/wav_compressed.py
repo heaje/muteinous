@@ -16,6 +16,7 @@ from muteinous.core.audio.pcm import (
 from muteinous.plugins.video_games.formats.audio.decode import interleaved
 from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -341,11 +342,13 @@ class WAVCompressedReader:
                 or self._kind == "atrac9"
                 and context.block_align != self._align
             ):
-                raise MalformedFormat("WAV fmt disagrees with decoder configuration")
+                raise DecodeFailed("WAV fmt disagrees with decoder configuration")
             self._container = container
             return context
         except (av.error.FFmpegError, IndexError) as error:
-            raise MalformedFormat("Invalid compressed WAV decoder setup") from error
+            raise DecodeFailed(
+                "Audio decoder refused the compressed WAV setup"
+            ) from error
 
     def _decoded(self) -> Iterator[bytes]:
         self._check()
@@ -380,7 +383,9 @@ class WAVCompressedReader:
             try:
                 decoded = decoder.decode(av.Packet(packet))
             except av.error.FFmpegError as error:
-                raise MalformedFormat("Invalid compressed WAV packet") from error
+                raise DecodeFailed(
+                    "Audio decoder could not decode a WAV packet"
+                ) from error
             for frame in decoded:
                 raw = interleaved(frame)
                 count = len(raw) // frame_bytes
@@ -394,7 +399,7 @@ class WAVCompressedReader:
                 frame_count += count
             remaining -= amount
         if emitted != self.info.frames:
-            raise MalformedFormat("Decoder output differs from WAV sample count")
+            raise DecodeFailed("Decoder output differs from WAV sample count")
 
     def blocks(self) -> Iterator[bytes]:
         return checked_blocks(self.info, self._decoded())

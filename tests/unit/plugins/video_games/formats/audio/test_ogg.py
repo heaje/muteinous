@@ -12,6 +12,7 @@ import pytest
 
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -247,7 +248,7 @@ def test_rejects_lowered_final_granule_after_counting_all_decoded_frames() -> No
     final_granule = struct.unpack_from("<Q", data, page_ranges(data)[-1][0] + 6)[0]
     damaged = change_final_granule(data, final_granule - 12000)
     malformed = OGG_FORMAT.open(io.BytesIO(damaged), len(damaged))
-    with pytest.raises(MalformedFormat, match="exceeds final granule"):
+    with pytest.raises(DecodeFailed, match="exceeds final granule"):
         list(malformed.blocks())
 
 

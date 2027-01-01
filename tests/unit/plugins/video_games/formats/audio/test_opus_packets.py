@@ -11,6 +11,7 @@ from muteinous.plugins.video_games.formats.audio.opus_packets import (
 )
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -385,7 +386,7 @@ def test_reader_rejects_decoded_frame_count_mismatch(
     reader = OPUS_PACKETS_FORMAT.open(io.BytesIO(data), len(data))
     monkeypatch.setattr(module, "decode_packet", lambda *_args: [])
 
-    with pytest.raises(MalformedFormat):
+    with pytest.raises(DecodeFailed):
         list(reader.blocks())
 
 

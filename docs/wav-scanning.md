@@ -5,7 +5,7 @@ The current uncompressed WAV contract is the [2026-12-25 PyAV amendment](archite
 ## Uncompressed WAV
 
 - WAV is copied at open in bounded windows to a small-memory `SpooledTemporaryFile`; every source byte is observed once in order. A short source is malformed. PyAV reads only the copy, counts frames at open, and decodes again in `blocks()`. Both passes are cancellable and decoded blocks are bounded by `BLOCK_FRAMES`.
-- RIFF/WAVE is required; RIFX and RF64 remain unsupported. PyAV's accepted uncompressed codecs are PCM u8, s16le, s24le, s32le, f32le and f64le. Other codecs are unsupported; decoder errors and missing audio streams are malformed. PCM metadata validation failures are unsupported.
+- RIFF/WAVE is required; RIFX and RF64 remain unsupported. PyAV's accepted uncompressed codecs are PCM u8, s16le, s24le, s32le, f32le and f64le. Other codecs are unsupported; decoder errors and missing audio streams are reported as unsupported. App-detected invalid RIFF/WAVE structure remains malformed. PCM metadata validation failures are unsupported.
 - Extensible WAV uses its channel mask only when it has one bit per channel and is within `0x3FFFF`; otherwise the reported mask is 0. Plain WAV reports 0. Loop metadata is `None`. Native encoding labels retain `wav-pcm-` or `wav-extensible-pcm-` with the codec representation.
 - When a `data` chunk declares zero bytes and the RIFF size plus eight equals the source size, the reader reports zero frames and yields no blocks, even if a following chunk is interpreted as audio by PyAV.
 - No project completeness or RIFF-extent check is performed. Cut-short audio can be accepted and yields the frames PyAV decodes. Trailing non-audio chunks are not emitted as samples.

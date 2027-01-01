@@ -14,6 +14,7 @@ from muteinous.plugins.video_games.formats.audio.decode import (
 )
 from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -302,12 +303,12 @@ class OGGReader:
             for offset in range(0, len(data), BLOCK_FRAMES * self.info.frame_bytes):
                 yield data[offset : offset + BLOCK_FRAMES * self.info.frame_bytes]
         if total_decoded < self._expected:
-            raise MalformedFormat(
+            raise DecodeFailed(
                 "Ogg decoder output is shorter than final granule "
                 f"({total_decoded} < {self._expected})"
             )
         if total_decoded - self._expected >= self._largest_packet_output:
-            raise MalformedFormat("Ogg decoder output exceeds final granule")
+            raise DecodeFailed("Ogg decoder output exceeds final granule")
 
     def blocks(self) -> Iterator[bytes]:
         return checked_blocks(self.info, self._decoded_blocks())

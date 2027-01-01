@@ -5,6 +5,13 @@ class UnsupportedFormat(ValueError):
     """The file uses a native variant not established by available evidence."""
 
 
+class DecodeFailed(UnsupportedFormat):
+    """The decoder refused, failed, or returned mismatching output.
+
+    This alone does not prove the file is damaged.
+    """
+
+
 class KeyRequired(UnsupportedFormat):
     """Encrypted content requires a user-supplied key."""
 

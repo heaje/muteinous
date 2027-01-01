@@ -1190,3 +1190,21 @@ No real game archive was used, and no game has been confirmed to accept a
 rebuilt archive. Apply still asks for experimental confirmation; a game that
 checks archive checksums may reject it. Real-game acceptance and performance on
 large archives remain unverified.
+
+**Decoder failures are reported as unsupported (#444, 2026-12-31).**
+
+Only app-detected invalid structure is reported as damaged; decoder refusal,
+failure, or mismatching output is unsupported because it alone does not prove
+damage. This is an implementation choice by the agent session, not a maintainer
+decision (the issue suggested it as an option). It adds no scan category; D132
+still applies. Evidence is synthetic tests only: [decoder failure tests](../../tests/unit/plugins/video_games/formats/audio/test_decoder_limits.py),
+[ACM fallback test](../../tests/unit/plugins/video_games/formats/audio/test_acm.py),
+and [scan failure mapping test](../../tests/integration/plugins/video_games/scanning/test_scan_decoder_limits.py).
+The rule also covers decoded output that disagrees with what the file declares
+(frame, sample, channel counts, or sample format), such as a lowered Ogg final
+granule or a short ACM stream seen only while decoding, previously reported as
+damaged; a failure while vgmstream counts sounds in a bank is included.
+Not verified with real game files or a real vgmstream binary; no healthy real
+file reported this way has been confirmed. A genuinely damaged payload noticed
+only by the decoder is now reported as unsupported rather than damaged. Writers
+are unchanged.

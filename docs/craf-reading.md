@@ -105,9 +105,11 @@ the same.
 
 A decode sample of 488 subset banks (the 88 uncompressed banks and 400 random
 compressed banks) decoded 867 sounds: 727 HCA and 140 silent. Six banks with no
-materials failed at sound counting in vgmstream and are reported as malformed;
-all six were uncompressed. A further 40 banks with codec ID 3 decoded 171 Ogg
-Vorbis and 139 silent sounds without failure.
+materials failed at sound counting in vgmstream; all six were uncompressed.
+They were reported as malformed in that measurement; since #444 such a failure
+is reported as unsupported.
+A further 40 banks with codec ID 3 decoded 171 Ogg Vorbis and 139 silent sounds
+without failure.
 
 A scan job on one voice-folder subset (two archives) found 51 banks and 51 HCA
 sounds without failures; a rescan returned the same identities. Speech analysis
