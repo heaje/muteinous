@@ -12,7 +12,11 @@ from muteinous.core.audio.pcm import PCMFormat
 from muteinous.infrastructure.tools import ToolCancelled, ToolFailure, ToolLimitExceeded
 from muteinous.infrastructure.tools.vgmstream import DecodedWave, VgmstreamDecoder
 from muteinous.plugins.video_games.formats.audio.staged import StagedVgmstreamBank
-from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
+from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
+    MalformedFormat,
+    ReadCancelled,
+)
 
 
 def _decoded(directory: Path, index: int, total: int, *, fail: set[int]) -> DecodedWave:
@@ -179,14 +183,12 @@ def test_range_failures_fall_back_once_without_repeating_ranges(
                         _blocks(reader),
                     )
                 )
-            except MalformedFormat as error:
+            except (MalformedFormat, DecodeFailed) as error:
                 values.append((index, type(error), str(error)))
         bank.close()
     assert batch_values == baseline_values
     assert (
-        batch_values.count(
-            (failure, MalformedFormat, f"synthetic failure at {failure}")
-        )
+        batch_values.count((failure, DecodeFailed, f"synthetic failure at {failure}"))
         == 1
     )
     assert batch_decoder.starts.count(("range", 2, 33)) == 1

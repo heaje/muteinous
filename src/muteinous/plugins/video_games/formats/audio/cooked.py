@@ -13,6 +13,7 @@ from muteinous.plugins.video_games.formats.audio.decode import (
     interleaved,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -93,10 +94,10 @@ class BinkaReader:
                     frame.sample_rate != self.rate
                     or frame.layout.nb_channels != self.channels
                 ):
-                    raise MalformedFormat("Bink Audio decoder output format mismatch")
+                    raise DecodeFailed("Bink Audio decoder output format mismatch")
                 raw = interleaved(frame)
                 if len(raw) != frame.samples * frame_bytes:
-                    raise MalformedFormat("Bink Audio decoder output length mismatch")
+                    raise DecodeFailed("Bink Audio decoder output length mismatch")
                 total_decoded += frame.samples
                 available = min(total_decoded, self.samples) - emitted
                 if available <= 0:
@@ -154,7 +155,7 @@ class BinkaReader:
             raise MalformedFormat("Bink Audio total size mismatch")
         allowance = 480 if self.rate < 22_050 else 960 if self.rate < 44_100 else 1920
         if total_decoded < self.samples or total_decoded - self.samples >= allowance:
-            raise MalformedFormat(
+            raise DecodeFailed(
                 "decoded Bink Audio frame count is inconsistent "
                 f"({total_decoded} for {self.samples})"
             )

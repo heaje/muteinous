@@ -18,6 +18,7 @@ from muteinous.plugins.video_games.formats.audio.decode import (
 )
 from muteinous.plugins.video_games.formats.audio.reading import read_exact
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -300,9 +301,7 @@ def mp3_blocks(
             raw = interleaved(decoded)
             frames = len(raw) // (layout.channels * 4)
             if frames != header.samples:
-                raise MalformedFormat(
-                    "MP3 packet decoded to an unexpected sample count"
-                )
+                raise DecodeFailed("MP3 packet decoded to an unexpected sample count")
             lo = min(frames, max(0, trim_start - produced))
             hi = min(frames, max(lo, trim_start + layout.frames - produced))
             if lo < hi:
@@ -314,16 +313,14 @@ def mp3_blocks(
             emitted += hi - lo
     for decoded in decode_packet(decoder, None):
         if len(interleaved(decoded)) != 0:
-            raise MalformedFormat("MP3 decoder emitted samples while flushing")
+            raise DecodeFailed("MP3 decoder emitted samples while flushing")
     if (
         produced
         != layout._audio_frames
         * (MPEG1_SAMPLES_PER_FRAME if layout._version == 1 else MPEG2_SAMPLES_PER_FRAME)
         or emitted != layout.frames
     ):
-        raise MalformedFormat(
-            "MP3 decoder output differs from the inspected frame count"
-        )
+        raise DecodeFailed("MP3 decoder output differs from the inspected frame count")
     if pending:
         yield bytes(pending)
 

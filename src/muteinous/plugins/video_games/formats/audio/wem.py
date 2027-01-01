@@ -29,6 +29,7 @@ from muteinous.plugins.video_games.formats.audio.decoded import DecodedPCMReader
 from muteinous.plugins.video_games.formats.audio.reading import copy_exact
 from muteinous.plugins.video_games.formats.audio.temporary import temporary_directory
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     DecoderUnavailable,
     IncompleteMedia,
     MalformedFormat,
@@ -215,11 +216,11 @@ class WEMReader:
                 raise UnsupportedFormat(str(error)) from error
             except ToolError as error:
                 raise_if_temporary_space_exhausted()
-                raise MalformedFormat(str(error)) from error
+                raise DecodeFailed(str(error)) from error
             if "Wwise" not in decoded.source_format:
                 raise UnsupportedFormat("vgmstream did not identify Wwise media")
             if decoded.pcm.channels != channels:
-                raise MalformedFormat("Decoded Wwise channel count differs from header")
+                raise DecodeFailed("Decoded Wwise channel count differs from header")
             # Use the decoder's PCM rate; vgmstream r2168 reports 48 kHz for Wwise Opus /
             # regardless of the header rate, so comparing the two would reject valid output.
             self._reader: AudioReader = DecodedPCMReader(

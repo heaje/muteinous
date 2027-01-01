@@ -4,7 +4,7 @@ from typing import Any, cast
 
 import av
 
-from muteinous.plugins.video_games.formats.errors import MalformedFormat
+from muteinous.plugins.video_games.formats.errors import DecodeFailed
 
 
 def create_decoder(name: str, extradata: bytes, rate: int, channels: int) -> Any:
@@ -16,7 +16,7 @@ def create_decoder(name: str, extradata: bytes, rate: int, channels: int) -> Any
         setattr(decoder, "layout", "mono" if channels == 1 else "stereo")
         return decoder
     except av.error.FFmpegError as error:
-        raise MalformedFormat("Invalid compressed audio header") from error
+        raise DecodeFailed("Audio decoder refused the stream setup") from error
 
 
 def decode_packet(decoder: Any, data: bytes | None) -> list[Any]:
@@ -26,7 +26,7 @@ def decode_packet(decoder: Any, data: bytes | None) -> list[Any]:
             list[Any], decoder.decode(None if data is None else av.Packet(data))
         )
     except av.error.FFmpegError as error:
-        raise MalformedFormat("Invalid compressed audio packet") from error
+        raise DecodeFailed("Audio decoder could not decode a packet") from error
 
 
 def interleaved(frame: Any) -> bytes:
@@ -39,7 +39,7 @@ def interleaved(frame: Any) -> bytes:
     elif frame.format.name in ("flt", "fltp"):
         dtype = np.dtype("<f4")
     else:
-        raise MalformedFormat("Unsupported decoded audio sample format")
+        raise DecodeFailed("Audio decoder returned an unsupported sample format")
     if frame.format.is_planar:
         samples = samples.T.reshape(-1)
     else:

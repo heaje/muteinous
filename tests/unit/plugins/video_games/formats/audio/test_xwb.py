@@ -19,6 +19,7 @@ from muteinous.plugins.video_games.formats.audio.xwb import (
     XWBSound,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -284,7 +285,7 @@ def test_xwma_standin_fewer_frames_than_expected(
     assert len(decoded) == 8
 
 
-def test_xwma_standin_zero_frames_is_malformed(
+def test_xwma_standin_zero_frames_is_unsupported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sound = _xwma_sound()
@@ -292,7 +293,7 @@ def test_xwma_standin_zero_frames_is_malformed(
         "muteinous.plugins.video_games.formats.audio.xwb.av.open",
         lambda *_args, **_kwargs: _FakeContainer([], "wmav2", sound),
     )
-    with pytest.raises(MalformedFormat, match="decoded no frames"):
+    with pytest.raises(DecodeFailed, match="no frames"):
         _read(sound, bytes(sound.size))
 
 
@@ -363,5 +364,5 @@ def test_real_pyav_wmapro_reaches_decoder_setup() -> None:
         align_field=1,
     )
     sound = _listing(bank).sounds[0]
-    with pytest.raises(MalformedFormat):
+    with pytest.raises(DecodeFailed):
         _read(sound, data)

@@ -13,6 +13,7 @@ from muteinous.plugins.video_games.formats.audio.decode import (
     interleaved,
 )
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -82,13 +83,13 @@ class UE4OpusReader:
         )
         decoded = decode_packet(decoder, first_packet)
         if not decoded:
-            raise MalformedFormat("UE4 Opus first packet produced no audio")
+            raise DecodeFailed("UE4 Opus first packet produced no audio")
         self._first_packet_frames = sum(
             len(interleaved(frame)) // (2 * self.channels) for frame in decoded
         )
         self._skip = self._first_packet_frames // 8
         if self.samples <= self._skip:
-            raise MalformedFormat("UE4 Opus sample count is too small")
+            raise DecodeFailed("UE4 Opus sample count is too small")
         self._info = PCMFormat(
             self.rate, self.channels, "s16", self.samples - self._skip
         )
@@ -148,12 +149,12 @@ class UE4OpusReader:
                 for pos in range(0, len(payload), BLOCK_FRAMES * self.info.frame_bytes):
                     yield payload[pos : pos + BLOCK_FRAMES * self.info.frame_bytes]
         if emitted != self.info.frames:
-            raise MalformedFormat("UE4 Opus decoded sample count is inconsistent")
+            raise DecodeFailed("UE4 Opus decoded sample count is inconsistent")
         if (
             total < self.samples
             or total >= self.samples + 2 * self._first_packet_frames
         ):
-            raise MalformedFormat("UE4 Opus decoder output length is inconsistent")
+            raise DecodeFailed("UE4 Opus decoder output length is inconsistent")
 
     def blocks(self) -> Iterator[bytes]:
         return checked_blocks(self.info, self._decoded())

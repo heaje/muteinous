@@ -9,7 +9,12 @@ import numpy as np
 
 from muteinous.core.audio.pcm import BLOCK_FRAMES, PCMFormat, checked_blocks
 from muteinous.plugins.video_games.formats.audio.base import Sound
-from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
+from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
+    MalformedFormat,
+    ReadCancelled,
+    UnsupportedFormat,
+)
 
 _INDEX = np.array([-1, -1, -1, -1, 2, 4, 6, 8] * 2, dtype=np.int16)
 _NIBBLE_NEXT = np.clip(np.arange(89)[:, None] + _INDEX[None, :], 0, 88).astype(np.uint8)
@@ -280,16 +285,22 @@ class XboxAdpcmReader:
                 pending.extend(cast(bytes, arr.tobytes()))
                 frames += frame.samples
             if frames != self.info.frames:
-                raise MalformedFormat("Decoded Xbox ADPCM frame count differs")
+                raise DecodeFailed("Decoded Xbox ADPCM frame count differs")
             if pending:
                 yield bytes(pending)
 
         try:
             yield from checked_blocks(self.info, decoded())
+        except MalformedFormat, UnsupportedFormat:
+            raise
         except av.error.FFmpegError as error:
-            raise MalformedFormat("Invalid Xbox ADPCM data") from error
+            raise DecodeFailed(
+                "Audio decoder could not decode Xbox ADPCM data"
+            ) from error
         except ValueError as error:
-            raise MalformedFormat("Invalid decoded Xbox ADPCM PCM block") from error
+            raise DecodeFailed(
+                "Audio decoder output was rejected as Xbox ADPCM PCM"
+            ) from error
 
     def close(self) -> None:
         """The caller owns the stream."""
