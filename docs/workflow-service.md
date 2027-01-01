@@ -88,8 +88,9 @@ final freshness check.
   cannot be changed with it, or any Unreal package in the folder is unreadable
   or may contain audio the app cannot read. That last condition can make every
   UE3 line in a game unwritable; the refusal reason is shown.
-  UE4 pak lines are blocked for signed paks, encrypted paks or entries, identical
-  copies that cannot all be changed, another pak's different version of a file
+  UE4 pak lines are blocked for signed paks, encrypted entries, and encrypted
+  indexes except for SEAD when the user supplies the key; identical copies that
+  cannot all be changed, another pak's different version of a file
   (including delete records), any unreadable pak or possibly-audio entry, and
   IoStore containers. Any of these folder-wide conditions can make every pak
   line unwritable; the refusal reason is shown.

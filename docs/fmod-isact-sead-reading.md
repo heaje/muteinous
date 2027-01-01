@@ -123,15 +123,14 @@ changed entry. Cooked assets include their `.uasset` and `.ubulk`; source paks
 are unchanged. This is the Ogg pak-mod route and one mod pak can hold both
 formats. The route is selected from engine files, never a game name.
 
-For SEAD only, a pak with an encrypted index is accepted when the user's
-archive key is saved. The generated mod pak is unencrypted and uses a legacy
+For SEAD only, a pak with an encrypted index is accepted when the user supplies
+the archive key. The generated mod pak is unencrypted and uses a legacy
 index. Encrypted entries and signed paks remain refused; Ogg lines still refuse
-encrypted indexes. This exception is an implementation choice by an AI agent
-session and is open to the maintainer's override. It relies on an earlier
-maintainer tool's SEAD mod having passed an in-game test (#471), and that
-tool's unencrypted legacy-index mod pak having loaded there. Loading is
-unproven elsewhere; the installer asks for confirmation when mod loading is
-unproven.
+encrypted indexes. The maintainer allowed this exception on 2027-01-01; see the
+[D134 amendment](architecture/decisions-amendments-december.md#amendment-2027-01-01-write-an-unencrypted-sead-mod-pak-for-an-encrypted-index-pak-521).
+An earlier maintainer tool's SEAD mod passed an in-game test (#471), and that
+tool's unencrypted legacy-index mod pak loaded there. Loading is unproven
+elsewhere; the installer asks for confirmation when mod loading is unproven.
 
 **EXPERIMENTAL:** no game has been confirmed to accept Muteinous output. The
 earlier maintainer tool's in-game success (#471) was not Muteinous output, and

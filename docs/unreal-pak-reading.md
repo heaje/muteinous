@@ -123,9 +123,11 @@ unencrypted, uses a legacy index, and uses the source pak version capped at 7.
 Restore removes the added mod pak. This is the separate-mod-file route under
 the [#449 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-30-experimental-installation-may-replace-a-game-file-d135-449).
 
-Signed paks (`.sig`), encrypted source paks or entries, identical copies that
-cannot all be changed, and another pak's different version of the same file
-(including delete records) are refused. Any unreadable pak or possibly-audio
+Signed paks (`.sig`) and encrypted entries are refused. Encrypted indexes are
+refused except for SEAD when the user supplies the key, under the
+[D134 amendment](architecture/decisions-amendments-december.md#amendment-2027-01-01-write-an-unencrypted-sead-mod-pak-for-an-encrypted-index-pak-521).
+Identical copies that cannot all be changed, and another pak's different
+version of the same file (including delete records) are refused. Any unreadable pak or possibly-audio
 entry, or IoStore containers (`.utoc`/`.ucas`), blocks every pak line. An
 unreadable exported object reported as `<package>::<Class>` also makes its pak
 unchecked; bank keys such as `file.uexp::0/1` do not. This can

@@ -111,10 +111,11 @@ the whole package is staged, so disk space follows package size. A compressed
 package, an identical sound copy that cannot be changed with it, or any
 unreadable or potentially audio-bearing unreadable Unreal package blocks every
 UE3 line in the folder. UE4 `.pak` writing adds a sibling mod pak; source paks
-are unchanged, and Restore removes the added pak. A signed or encrypted pak,
-encrypted entry, unsafe copy or version conflict, unreadable pak/possibly-audio
-entry, or IoStore blocks every pak line, potentially making a whole game's lines
-unwritable. Only `.ogg` entries and cooked inline-Ogg `SoundWave` files are
+are unchanged, and Restore removes the added pak. Signed paks and encrypted
+entries, unsafe copies or version conflicts, unreadable paks/possibly-audio
+entries, or IoStore block every pak line; encrypted indexes block except for
+SEAD when the user supplies the key. These conditions can make a whole game's
+lines unwritable. Only `.ogg` entries and cooked inline-Ogg `SoundWave` files are
 supported. See the
 [UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back) and
 [UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
