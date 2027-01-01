@@ -90,9 +90,11 @@ The [#385 skipped-clip amendment](decisions-amendments-december.md#amendment-202
 
 #### [Amendment 2026-12-31: silence compressed Wwise Vorbis in place (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469)
 
+#### [Amendment 2026-12-31: silence SEAD HCA frames in place (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521)
+
 #### [Amendment 2026-12-31: refuse plan and Apply after speech-relevant game changes (#519)](decisions-amendments-december.md#amendment-2026-12-31-refuse-plan-and-apply-after-speech-relevant-game-changes-519)
 
-#### [Amendment 2026-12-31: silence SEAD HCA frames in place (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521)
+#### [Amendment 2027-01-01: report audio decoder failures as unsupported (#444)](decisions-amendments-december.md#amendment-2027-01-01-report-audio-decoder-failures-as-unsupported-444)
 
 #### [Amendment 2027-01-01: write an unencrypted SEAD mod pak for an encrypted-index pak (#521)](decisions-amendments-december.md#amendment-2027-01-01-write-an-unencrypted-sead-mod-pak-for-an-encrypted-index-pak-521)
 

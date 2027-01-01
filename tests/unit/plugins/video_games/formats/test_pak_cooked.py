@@ -8,6 +8,7 @@ from muteinous.core.archive_key import ArchiveKey
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.audio.pak import CookedPakSound, pak_format
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     IncorrectKey,
     KeyRequired,
     MalformedFormat,
@@ -67,7 +68,7 @@ def _archive(case: str) -> tuple[bytes, type[Exception], bool]:
         expected = MalformedFormat
     elif case == "sample-count-too-large":
         body = ue4_opus_stream(packets, 100_000)
-        expected = MalformedFormat
+        expected = DecodeFailed
     else:
         raise AssertionError(case)
 

@@ -905,6 +905,21 @@ complete aligned clip; it must not overlap that clip.
 
 - **Implementation choices, not maintainer decisions.** Plan refuses too, as required by the issue's done-when; plan and Apply use the same rules as verify; a scan with no game-file record requires rescanning; the app's own files in an active installation are excluded; and detection retains verify's metadata-based limits. Synthetic fixtures are the only implementation evidence; no real game is used or verified.
 
+## Amendment 2027-01-01: report audio decoder failures as unsupported (#444)
+
+**Status: Decided by the maintainer, relayed by the supervising agent session on 2027-01-01 ([#444](https://github.com/heaje/muteinous/issues/444)).** This changes no D-number; it refines reporting under D132.
+
+A failure of the audio decoder is reported under the existing unsupported category.
+
+**Implementation choices, not decided by the maintainer:**
+
+- Decoder output that disagrees with what the file declares (frame, sample or channel counts, or sample format) counts as a decoder failure.
+- Malformed remains for problems the app's own checks of the bytes find. Real damage that only the decoder notices is therefore reported as unsupported.
+- Writers' verification of their own staged output is unchanged.
+- The reader revision is raised to 10, so saved scans and speech from an earlier revision are not reused.
+
+Evidence is synthetic tests only; no real game file or real vgmstream binary was used, and no healthy real file reported this way has been confirmed. See the [coverage evidence](decision-coverage-evidence.md).
+
 ## Amendment 2027-01-01: write an unencrypted SEAD mod pak for an encrypted-index pak (#521)
 
 **Status: Decided by the maintainer on 2027-01-01 (answer to a question card, relayed by the supervising agent session; [#521](https://github.com/heaje/muteinous/issues/521)).** Refines [D134](decisions-discovery.md#d134--permit-local-user-supplied-decryption-keys-for-discovered-encrypted-content) for this one case only.

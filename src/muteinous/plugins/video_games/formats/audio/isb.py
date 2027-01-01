@@ -48,7 +48,7 @@ def _may_hold_sound(
 
     Samples are LIST/samp at top level or inside one LIST/fldr; chunks are not
     padded. Doubtful structure may hold a sound so the decoder still reports
-    damage.
+    the fault.
     """
     _check_cancelled(cancelled)
     position = start
