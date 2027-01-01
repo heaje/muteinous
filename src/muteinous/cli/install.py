@@ -59,7 +59,7 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.NOT_ANALYZED:
             return "speech analysis is incomplete"
         case LineBlock.UNSUPPORTED_FORMAT:
-            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus or MP3 file, an Ogg Vorbis sound in an uncompressed Unreal 3 package, an Ogg Vorbis sound in an Unreal 4 pak, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise PCM/Vorbis sound, or a PCM/MS ADPCM sound in a loose XACT wave bank"
+            return "the audio is not a supported loose PCM/ADPCM WAV, Ogg Vorbis, Ogg Opus or MP3 file, an Ogg Vorbis sound in an uncompressed Unreal 3 package, an Ogg Vorbis sound in an Unreal 4 pak, supported audio directly inside a ZIP, P3A or VPK archive, a Wwise PCM/Vorbis sound, a PCM/MS ADPCM sound in a loose XACT wave bank, or an HCA sound in a loose SEAD bank or Unreal 4 pak"
         case LineBlock.WWISE_VORBIS_OFF:
             return "silencing compressed Wwise Vorbis is experimental and off; add --experimental-wwise-vorbis to try it"
         case LineBlock.OTHER_COPY:
@@ -79,7 +79,9 @@ def _line_reason(reason: LineBlock) -> str:
         case LineBlock.SIGNED_PAK:
             return "the game's Unreal paks are signed, so a mod pak would be rejected"
         case LineBlock.ENCRYPTED_PAK:
-            return "the sound is in an encrypted Unreal pak, which cannot be changed"
+            return (
+                "the sound is in an encrypted Unreal pak entry, which cannot be changed"
+            )
         case _:
             assert_never(reason)
 
@@ -218,6 +220,14 @@ def _scope(review: Review, scope: PrepareScope, complete: PrepareScope) -> None:
     if any(sid.startswith("xwb:") for sid in scope.changing):
         print(
             "Censored XACT wave bank sounds are changed in place inside the bank; every identical copy found in loose wave banks in the game folder is changed with them, and each changed bank's original is saved. Copies stored differently (other encoding, loose audio files) are not found; no game has been confirmed to accept the result."
+        )
+    if any(
+        sid.startswith(("sead:", "pak:"))
+        and review.scan.audio[sid].native_encoding.startswith("sead-")
+        for sid in scope.changing
+    ):
+        print(
+            "HCA sounds in SEAD sound banks are silenced without re-encoding; identical copies found are changed with them or the line is refused; copies stored differently are not found; a little audio around each word (up to about 30 ms either side) is also silenced. EXPERIMENTAL: no game has been confirmed to accept the result."
         )
     for sid in scope.changing:
         audio = review.preview.line(sid).audio

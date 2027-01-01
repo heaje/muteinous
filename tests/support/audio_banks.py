@@ -122,6 +122,7 @@ def sead_bank(
 def sead_hca_bank(
     *,
     channels: int = 1,
+    frames_per_material: int = 8,
     versions: list[int] | None = None,
     flags: list[int] | None = None,
     codecs: list[int] | None = None,
@@ -142,7 +143,7 @@ def sead_hca_bank(
         header, frames = hca_stream(
             channels,
             version=versions[index],
-            frames=8,
+            frames=frames_per_material,
         )
         records.append((header, frames, flags[index], codecs[index]))
     unique_count = 1 if shared else count
