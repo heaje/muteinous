@@ -179,7 +179,12 @@ modified-engine installation, package versions 684 and 685, an evenly spaced
 sample of 609 of 19,478 packages listed in 14.8 seconds (slowest 0.3 seconds),
 with 11,101 Wwise bank media, 393 ISACT banks with sample data, and 408 waves
 referring to banks in other packages. Three waves were reported as holding no
-audio; no package was refused. In another sample, 2,976 of 3,087 embedded
+audio; no package was refused. A second evenly spaced sample of 609 packages,
+taken on the final code, refused no package and listed 11,286 sounds; it
+reported 62 waves, in 6 packages, as holding no audio. All 62 had only empty
+bulk entries and referred to no object, so the count depends on which packages
+are sampled; whether their audio exists elsewhere is not verified. In another
+sample, 2,976 of 3,087 embedded
 Wwise media passed the completeness check with a stand-in decoder and 111 were
 truncated prefetch copies; all 2,000 media with checked codec tags were Wwise
 Vorbis. Of five distinct imported bank paths, two were located in a
