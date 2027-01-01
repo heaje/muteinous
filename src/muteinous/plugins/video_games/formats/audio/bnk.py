@@ -94,24 +94,25 @@ def read_bank(
                     raise MalformedFormat("invalid first bank chunk")
             elif tag == b"BKHD":
                 raise MalformedFormat("duplicate BKHD chunk")
+            if tag == b"DIDX":
+                if didx_seen:
+                    raise MalformedFormat("duplicate DIDX chunk")
+                if chunk_size % 12:
+                    raise MalformedFormat("invalid DIDX size")
+                if chunk_size // 12 > _MAX_MEDIA:
+                    raise MalformedFormat("too many media entries")
+            elif tag == b"DATA" and data_seen:
+                raise MalformedFormat("duplicate DATA chunk")
             if chunk_count > _MAX_CHUNKS:
                 raise UnsupportedFormat(
                     "Wwise bank chunk count exceeds supported limit"
                 )
             if tag == b"DIDX":
-                if didx_seen:
-                    raise MalformedFormat("duplicate DIDX chunk")
                 didx_seen = True
-                if chunk_size % 12:
-                    raise MalformedFormat("invalid DIDX size")
                 count = chunk_size // 12
-                if count > _MAX_MEDIA:
-                    raise MalformedFormat("too many media entries")
                 raw = read_at(body, chunk_size) if chunk_size else b""
                 didx = [struct.unpack_from("<III", raw, i * 12) for i in range(count)]
             elif tag == b"DATA":
-                if data_seen:
-                    raise MalformedFormat("duplicate DATA chunk")
                 data_seen = True
                 data_body = body
                 data_size = chunk_size

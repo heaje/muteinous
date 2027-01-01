@@ -84,6 +84,27 @@ def test_oversized_didx_with_bad_media_is_malformed(
 
 
 @pytest.mark.parametrize(
+    ("media", "extra_chunks", "max_chunks", "message"),
+    [
+        ([(1, b"a")], [(b"DIDX", b"")], 3, "duplicate DIDX"),
+        ([], [(b"STID", b""), (b"DIDX", b"x")], 2, "DIDX size"),
+        ([(1, b"a")], [(b"DATA", b"")], 3, "duplicate DATA"),
+    ],
+)
+def test_chunk_limit_does_not_mask_current_chunk_corruption(
+    monkeypatch: pytest.MonkeyPatch,
+    media: list[tuple[int, bytes]],
+    extra_chunks: list[tuple[bytes, bytes]],
+    max_chunks: int,
+    message: str,
+) -> None:
+    monkeypatch.setattr(bnk, "_MAX_CHUNKS", max_chunks)
+    bank_data = build_bank(media, extra_chunks=extra_chunks)
+    with pytest.raises(MalformedFormat, match=message):
+        read_bank(BytesIO(bank_data), 0, len(bank_data))
+
+
+@pytest.mark.parametrize(
     "bank",
     [
         b"BKHD" + (8).to_bytes(4, "big") + (128).to_bytes(4, "big") + b"\0" * 4,
