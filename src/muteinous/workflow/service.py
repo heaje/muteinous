@@ -175,6 +175,7 @@ from muteinous.workflow.prepare import (
 )
 from muteinous.workflow.prepare_p3a import mod_checker, p3a_parts
 from muteinous.workflow.prepare_pak import pak_checker
+from muteinous.workflow.prepare_sead import sead_checker
 from muteinous.workflow.prepare_upk import upk_checker
 from muteinous.workflow.prepare_vpk import (
     prepared_vpk_routes,
@@ -1267,6 +1268,7 @@ class GameSession:
                 ),
             ),
             xwb_check=xwb_checker(self.folder, self.service.app_root),
+            sead_check=sead_checker(self.folder, self.service.app_root),
             upk_check=upk_checker(self.folder, self.service.app_root),
             pak_check=pak_checker(self.folder, self.service.app_root, self.archive_key),
         )
@@ -1613,6 +1615,9 @@ class GameSession:
                     xwb_check=xwb_checker(
                         self.folder, self.service.app_root, cancelled
                     ),
+                    sead_check=sead_checker(
+                        self.folder, self.service.app_root, cancelled
+                    ),
                     upk_check=upk_checker(
                         self.folder, self.service.app_root, cancelled
                     ),
@@ -1711,6 +1716,7 @@ class GameSession:
                         ),
                     ),
                     xwb_check=xwb_checker(self.folder, self.service.app_root),
+                    sead_check=sead_checker(self.folder, self.service.app_root),
                     upk_check=upk_checker(self.folder, self.service.app_root),
                     pak_check=pak_checker(
                         self.folder, self.service.app_root, self.archive_key
