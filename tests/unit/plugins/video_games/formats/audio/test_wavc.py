@@ -7,6 +7,7 @@ import pytest
 
 from muteinous.plugins.video_games.formats.audio.wavc import WAVC_FORMAT, WAVCReader
 from muteinous.plugins.video_games.formats.errors import (
+    DecodeFailed,
     MalformedFormat,
     ReadCancelled,
     UnsupportedFormat,
@@ -39,7 +40,7 @@ def test_truncated_payload_with_consistent_lengths_is_refused(removed: int) -> N
     source = build_wavc()
     truncated = bytearray(source[:-removed])
     struct.pack_into("<I", truncated, 12, len(truncated) - 28)
-    with pytest.raises(MalformedFormat):
+    with pytest.raises(DecodeFailed):
         list(WAVCReader(io.BytesIO(truncated), len(truncated)).blocks())
 
 
