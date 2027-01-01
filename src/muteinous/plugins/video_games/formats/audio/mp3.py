@@ -457,11 +457,11 @@ class MP3Reader:
                 if len(header) != APEV2_HEADER_FOOTER_SIZE:
                     raise MalformedFormat("Truncated APEv2 header")
                 tag_size = struct.unpack_from("<I", header, 12)[0]
-                if tag_size > MAX_APEV2_TRAILER_BYTES:
-                    raise MalformedFormat("APEv2 trailer exceeds 16 MiB")
                 extent = APEV2_HEADER_FOOTER_SIZE + tag_size
                 if tag_size < APEV2_HEADER_FOOTER_SIZE or extent > remaining:
                     raise MalformedFormat("Invalid APEv2 header size")
+                if tag_size > MAX_APEV2_TRAILER_BYTES:
+                    raise UnsupportedFormat("APEv2 trailer exceeds 16 MiB limit")
                 position += extent
             else:
                 if remaining > MAX_APEV2_TRAILER_BYTES:

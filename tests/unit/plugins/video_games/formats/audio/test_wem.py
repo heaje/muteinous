@@ -6,6 +6,7 @@ import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
+from muteinous.plugins.video_games.formats.audio import wem
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.audio.wem import WEMReader, inspect_wem
 from muteinous.plugins.video_games.formats.errors import (
@@ -90,3 +91,10 @@ def test_concatenated_riff_chunk_is_refused() -> None:
         UnsupportedFormat, match="concatenated Wwise streams are not one sound"
     ):
         inspect_wem(BytesIO(first + second), len(first + second))
+
+
+def test_chunk_count_limit_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(wem, "_MAX_WWISE_CHUNKS", 1)
+    source = build_wem()
+    with pytest.raises(UnsupportedFormat, match="chunk count"):
+        inspect_wem(BytesIO(source), len(source))

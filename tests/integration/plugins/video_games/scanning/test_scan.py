@@ -32,6 +32,7 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
+from muteinous.plugins.video_games.formats.audio import bnk
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT, ASTReader
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, SoundListing
 from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
@@ -116,6 +117,32 @@ def test_wwise_bank_and_package_scan_complete_sounds(tmp_path: Path) -> None:
         "pck:voice.pck::bank:English:31:32",
     }, scan.failures
     assert not scan.failures
+
+
+def test_bnk_reader_limit_and_corruption_map_to_scan_failure_kinds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bnk, "_MAX_CHUNKS", 1)
+    oversized = build_bank([], extra_chunks=[(b"STID", b"")])
+    (tmp_path / "limited.bnk").write_bytes(oversized)
+    (tmp_path / "truncated.bnk").write_bytes(oversized[:-1])
+    with make_queue() as queue:
+        scan = result(
+            queue,
+            submit_scan(
+                queue,
+                namespace=ProvisionalNamespace("video-games", "known-originals"),
+                root=tmp_path,
+                check_original=originals,
+                formats=audio_formats(stand_in_provider()),
+            ),
+        )
+    assert (
+        scan.failures[SourceAssetId("limited.bnk")].kind == ScanFailureKind.UNSUPPORTED
+    )
+    assert (
+        scan.failures[SourceAssetId("truncated.bnk")].kind == ScanFailureKind.MALFORMED
+    )
 
 
 @pytest.mark.parametrize("edit_target", ("index", "sound"))

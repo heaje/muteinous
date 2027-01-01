@@ -4,6 +4,7 @@ from io import BytesIO
 
 import pytest
 
+from muteinous.plugins.video_games.formats.audio import bnk
 from muteinous.plugins.video_games.formats.audio.bnk import BankMedia, read_bank
 from muteinous.plugins.video_games.formats.errors import (
     MalformedFormat,
@@ -57,6 +58,24 @@ def test_rejects_duplicate_media_id() -> None:
     bank = build_bank([(4, b"a"), (4, b"b")])
     with pytest.raises(MalformedFormat):
         read_bank(BytesIO(bank), 0, len(bank))
+
+
+def test_count_limits_are_unsupported_and_truncation_stays_malformed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(bnk, "_MAX_CHUNKS", 1)
+    bank_data = build_bank([], extra_chunks=[(b"STID", b"")])
+    with pytest.raises(UnsupportedFormat, match="chunk count"):
+        read_bank(BytesIO(bank_data), 0, len(bank_data))
+    with pytest.raises(MalformedFormat):
+        read_bank(BytesIO(bank_data[:-1]), 0, len(bank_data) - 1)
+
+
+def test_media_count_limit_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bnk, "_MAX_MEDIA", 1)
+    bank_data = build_bank([(1, b"a"), (2, b"b")])
+    with pytest.raises(UnsupportedFormat, match="media count"):
+        read_bank(BytesIO(bank_data), 0, len(bank_data))
 
 
 @pytest.mark.parametrize(

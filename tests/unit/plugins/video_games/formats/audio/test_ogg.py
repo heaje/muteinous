@@ -180,6 +180,15 @@ def test_open_rejects_missing_eos_and_bad_codec_headers() -> None:
         OGG_FORMAT.open(io.BytesIO(data), len(data))
 
 
+def test_packet_size_limit_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
+    from muteinous.plugins.video_games.formats.audio import ogg
+
+    data = encoded_ogg("libopus", 4800)
+    monkeypatch.setattr(ogg, "_MAX_PACKET", 8)
+    with pytest.raises(UnsupportedFormat, match="packet exceeds"):
+        OGG_FORMAT.open(io.BytesIO(data), len(data))
+
+
 def test_open_refuses_multichannel_vorbis() -> None:
     data = page(vorbis_id(channels=3), flags=6)
     with pytest.raises(UnsupportedFormat, match="mono or stereo"):

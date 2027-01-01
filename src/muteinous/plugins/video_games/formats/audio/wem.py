@@ -56,6 +56,7 @@ _CODECS = {
     0x3041: "opus-wem",
     0x8311: "ptadpcm",
 }
+_MAX_WWISE_CHUNKS = 100_000
 
 
 def _check(cancelled: Callable[[], bool] | None) -> None:
@@ -115,8 +116,8 @@ def inspect_wem(
                 raise IncompleteMedia("Wwise audio data is truncated")
             raise MalformedFormat("Wwise chunk exceeds source size")
         count += 1
-        if count > 100_000:
-            raise MalformedFormat("Too many Wwise chunks")
+        if count > _MAX_WWISE_CHUNKS:
+            raise UnsupportedFormat("Wwise chunk count exceeds supported limit")
         if chunk == b"XMA2":
             xma_chunk = True
         if chunk == b"fmt ":
