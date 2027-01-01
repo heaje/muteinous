@@ -153,9 +153,7 @@ def _find_banks(
 
 
 def _visible_bank_signature(package: Package, stream: BinaryIO, export: Export) -> bool:
-    head = package.read(
-        stream, export.serial_offset, min(_PROBE_BYTES * 4, export.serial_size)
-    )
+    head = package.read(stream, export.serial_offset, min(4096, export.serial_size))
     if b"BKHD" in head:
         return True
     position = 0
@@ -472,8 +470,14 @@ def upk_format(
                 )
             try:
                 key = export_key(package, index)
-            except (MalformedFormat, UnsupportedFormat) as error:
+            except MalformedFormat as error:
                 if wave or cls == "WwiseBank":
+                    problems.append(SoundProblem(f"export_{index}", error))
+                continue
+            except UnsupportedFormat as error:
+                if wave:
+                    raise
+                if cls == "WwiseBank":
                     problems.append(SoundProblem(f"export_{index}", error))
                 continue
             if key.rsplit(".", 1)[-1].startswith("Default__"):

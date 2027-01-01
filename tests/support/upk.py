@@ -273,7 +273,7 @@ def broken_streaming_export(
     with_bank: bool,
 ) -> tuple[str, str, int, tuple[int, ...], bytes]:
     bank = build_isact_blob() if with_bank else bytes(1024)
-    raw = b"BROKEN_TAGS" + bank
+    raw = b"BROKEN_TAGS" + bytes(320) + bank
     return "SoundStreamingData", "Stream", 0, (), raw + bytes(max(0, 1024 - len(raw)))
 
 

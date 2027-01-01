@@ -79,8 +79,11 @@ limited to 500,000 entries; decoded name-table text is limited to 16 * 1024 *
 1024 characters total; and compressed block-table entries and package chunk
 count are each limited to 65,536. Sound identities are limited to 1,024
 characters and packages with more than 65,536 sound exports or unclassifiable
-exports are refused. An overlong identity or exceeded sound-export limit
-refuses the whole package. These structural limits are fixed in the reader.
+exports are refused. An overlong wave identity or exceeded sound-export limit refuses the whole
+package; an overlong Wwise bank identity is reported for that export. An export
+whose properties cannot be read is reported when it is a Wwise bank export or a
+bank signature is visible in its first 4,096 bytes. These structural limits are
+fixed in the reader.
 
 ## Customized-engine cut-off reporting
 

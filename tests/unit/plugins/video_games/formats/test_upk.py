@@ -206,12 +206,8 @@ def test_sound_path_limit_refuses_package() -> None:
     data = build_upk(outer_chain=("A" * 600, "B" * 600))
     sound_format = make_upk_format()
     assert sound_format.sounds is not None
-    listing = sound_format.sounds(io.BytesIO(data), len(data))
-    assert any(
-        isinstance(problem.error, UnsupportedFormat)
-        and "sound path exceeds supported limit" in str(problem.error)
-        for problem in listing.problems
-    )
+    with pytest.raises(UnsupportedFormat, match="sound path exceeds supported limit"):
+        sound_format.sounds(io.BytesIO(data), len(data))
 
 
 def test_sound_export_limit_refuses_package(monkeypatch: pytest.MonkeyPatch) -> None:
