@@ -9,6 +9,7 @@ import av
 import numpy as np
 import pytest
 
+from muteinous.plugins.video_games.formats.audio import mp3
 from muteinous.plugins.video_games.formats.audio.mp3 import (
     MP3_FORMAT,
     inspect_mp3,
@@ -204,6 +205,22 @@ def test_reader_accepts_apev2_trailer(header_present: bool) -> None:
     reader = MP3_FORMAT.open(io.BytesIO(data), len(data), observe=observed.append)
     assert reader.info.frames == 5000
     assert b"".join(observed) == data
+
+
+def test_large_valid_apev2_is_unsupported_but_truncation_is_malformed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    audio, _ = encoded(44100, 1, 5000)
+    monkeypatch.setattr(mp3, "MAX_APEV2_TRAILER_BYTES", 40)
+    body = b"item-value"
+    tag_size = len(body) + 32
+    descriptor = b"APETAGEX" + struct.pack("<IIII", 2000, tag_size, 1, 0) + bytes(8)
+    oversized = audio + descriptor + body + descriptor
+    with pytest.raises(UnsupportedFormat, match="APEv2 trailer"):
+        MP3_FORMAT.open(io.BytesIO(oversized), len(oversized))
+    truncated = audio + descriptor + body[:-1] + descriptor
+    with pytest.raises(MalformedFormat):
+        MP3_FORMAT.open(io.BytesIO(truncated), len(truncated))
 
 
 @pytest.mark.parametrize("header_present", [False, True])
