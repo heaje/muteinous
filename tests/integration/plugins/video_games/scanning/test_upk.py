@@ -20,10 +20,12 @@ from tests.support.scanning import make_queue, originals
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
 from tests.support.upk import (
     audio_less_wave,
+    build_standin_isact_blob,
     build_upk,
     build_upk_exports,
     make_upk_format,
     synthetic_ogg,
+    wave_with_isact,
     wwise_export,
 )
 from tests.support.wwise import stand_in_provider
@@ -283,3 +285,42 @@ def test_embedded_bank_reference_scans_rescans_and_reopens(
         absent = _scan(missing)
         failure = absent.failures[SourceAssetId("reference.upk::")]
         assert "audio data in another file" in failure.detail
+
+
+def test_inline_isact_bank_scans_rescans_and_reopens(tmp_path: Path) -> None:
+    root = tmp_path / "isact"
+    root.mkdir()
+    (root / "embedded.upk").write_bytes(
+        build_upk_exports((wave_with_isact(build_standin_isact_blob()),))
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    first = _scan(root, formats=formats, namespace=namespace)
+    assert first.complete, first.failures
+    assert {segment.id for segment in first.segments} == {"upk:embedded.upk::Wave::0/1"}
+
+    rescan = _scan(root, formats=formats, previous=first, namespace=namespace)
+    assert {segment.id for segment in rescan.segments} == {
+        segment.id for segment in first.segments
+    }
+
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=first,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(job).result
+    assert isinstance(speech, SpeechScanResult)
+    assert all(
+        assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+        for assessment in speech.assessments.values()
+    )

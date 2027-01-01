@@ -152,6 +152,22 @@ def _find_banks(
     return []
 
 
+def _visible_bank_signature(package: Package, stream: BinaryIO, export: Export) -> bool:
+    head = package.read(
+        stream, export.serial_offset, min(_PROBE_BYTES * 4, export.serial_size)
+    )
+    if b"BKHD" in head:
+        return True
+    position = 0
+    while True:
+        position = head.find(b"RIFF", position)
+        if position < 0:
+            return False
+        if head[position + 12 - 4 : position + 12] in (b"icbf", b"isbf"):
+            return True
+        position += 4
+
+
 def _riff_banks(
     package: Package,
     stream: BinaryIO,
@@ -487,7 +503,9 @@ def upk_format(
                 try:
                     position, _objects = _after_properties(package, stream, export)
                 except (MalformedFormat, UnsupportedFormat) as error:
-                    if class_name == "WwiseBank":
+                    if class_name == "WwiseBank" or _visible_bank_signature(
+                        package, stream, export
+                    ):
                         problems.append(SoundProblem(key, error))
                     continue
                 try:

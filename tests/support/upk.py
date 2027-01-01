@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import struct
 import zlib
 from collections.abc import Sequence
@@ -70,6 +71,20 @@ def _riff_chunk(tag: bytes, body: bytes) -> bytes:
     )
 
 
+def build_standin_isact_blob() -> bytes:
+    config = json.dumps(
+        {
+            "sounds": [(b"\x10\x00" * 32).hex()],
+            "channels": 1,
+            "rate": 8000,
+        }
+    ).encode()
+    payload = b"STANDIN1" + struct.pack("<I", len(config)) + config
+    body = b"isbf" + _riff_chunk(b"data", payload)
+    isbf = b"RIFF" + struct.pack("<I", len(body)) + body
+    return struct.pack("<I", 0) + isbf
+
+
 def build_isact_blob(
     *, index_only: bool = False, malformed_size: bool = False
 ) -> bytes:
@@ -129,13 +144,19 @@ def build_upk_exports(
     serials: list[bytes] = []
     records: list[bytes] = []
     for class_name, name, outer, objects, raw_serial in exports:
-        props = struct.pack("<i", 0)
-        for object_index, object_ref in enumerate(objects):
-            prop_name = f"Object{object_index}"
-            if prop_name not in names:
-                raise ValueError("Object property fixture names must be predeclared")
-            props += _property_object(names.index(prop_name), object_ref)
-        props += _fname(0)
+        if raw_serial.startswith(b"BROKEN_TAGS"):
+            props = struct.pack("<i", 0) + _fname(len(names) + 1)
+            raw_serial = raw_serial[len(b"BROKEN_TAGS") :]
+        else:
+            props = struct.pack("<i", 0)
+            for object_index, object_ref in enumerate(objects):
+                prop_name = f"Object{object_index}"
+                if prop_name not in names:
+                    raise ValueError(
+                        "Object property fixture names must be predeclared"
+                    )
+                props += _property_object(names.index(prop_name), object_ref)
+            props += _fname(0)
         start = serial_offset + sum(map(len, serials))
         raw = bytearray(raw_serial)
         if raw == b"EMPTY_BULKS":
@@ -246,6 +267,14 @@ def audio_less_wave(
     name: str = "Wave", objects: tuple[int, ...] = ()
 ) -> tuple[str, str, int, tuple[int, ...], bytes]:
     return "SoundNodeWave", name, 0, objects, b"EMPTY_BULKS"
+
+
+def broken_streaming_export(
+    with_bank: bool,
+) -> tuple[str, str, int, tuple[int, ...], bytes]:
+    bank = build_isact_blob() if with_bank else bytes(1024)
+    raw = b"BROKEN_TAGS" + bank
+    return "SoundStreamingData", "Stream", 0, (), raw + bytes(max(0, 1024 - len(raw)))
 
 
 def build_upk(

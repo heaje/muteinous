@@ -17,6 +17,7 @@ from muteinous.plugins.video_games.formats.errors import (
 )
 from tests.support.upk import (
     audio_less_wave,
+    broken_streaming_export,
     build_isact_blob,
     build_upk,
     build_upk_exports,
@@ -532,6 +533,20 @@ def test_audio_less_wave_import_and_unmatched_wave_contract() -> None:
     result = fmt.sounds(io.BytesIO(referenced), len(referenced))
     assert not result.problems
     assert result.references[0].banks == ("Pkg.Group.Bank",)
+
+
+@pytest.mark.parametrize(
+    ("with_bank", "has_problem"),
+    [(True, True), (False, False)],
+)
+def test_damaged_streaming_export_reports_only_visible_banks(
+    with_bank: bool, has_problem: bool
+) -> None:
+    data = build_upk_exports((broken_streaming_export(with_bank),))
+    fmt = make_upk_format()
+    assert fmt.sounds is not None
+    listing = fmt.sounds(io.BytesIO(data), len(data))
+    assert bool(listing.problems) is has_problem
 
 
 @pytest.mark.parametrize(
