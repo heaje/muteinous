@@ -1,5 +1,6 @@
 import logging
 import struct
+import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -195,6 +196,50 @@ def test_craf_empty_sounds_rescan_and_speech(tmp_path: Path, caplog: Any) -> Non
     ] == ["voice.data: 3 empty sounds"]
     assert isinstance(speech, SpeechScanResult)
     assert set(speech.assessments) == real
+
+
+def test_craf_placeholder_first_keeps_real_sound_index(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, positions = build_craf([(sead_bank(codecs=[0, 7]), False)])
+    (root / "voice.data").write_bytes(archive)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        result = _scan(queue, namespace, root, audio_formats(stand_in_provider()))
+
+    assert {segment.id for segment in result.segments} == {
+        f"craf:voice.data::{positions[0]}::0/2"
+    }
+    assert result.failures == {}
+
+
+def test_craf_all_placeholder_bank_starts_no_decoder_process(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, _ = build_craf([(sead_bank(codecs=[0, 0]), False)])
+    (root / "voice.data").write_bytes(archive)
+    calls: list[object] = []
+    real_popen = subprocess.Popen
+
+    def tracked_popen(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+        calls.append(args[0])
+        return real_popen(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", tracked_popen)
+    with make_queue() as queue:
+        result = _scan(
+            queue,
+            ProvisionalNamespace("video-games", "known-originals"),
+            root,
+            audio_formats(stand_in_provider()),
+        )
+
+    assert calls == []
+    assert result.segments == ()
+    assert result.failures == {}
+    assert result.skipped == {}
 
 
 def test_craf_empty_containers_reuse_change_and_persistence(tmp_path: Path) -> None:

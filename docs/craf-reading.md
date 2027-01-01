@@ -59,7 +59,8 @@ The scan job, speech-analysis job, and `muteinous diagnose` use this reader; no
 app screen does yet.
 
 SEAD codec 0 materials with zero stream and extradata sizes are left out, not
-listed or treated as failures. Codec 0 materials with data are reported as
+listed or treated as failures. A bank containing only these empty placeholders
+needs no decoder process. Codec 0 materials with data are reported as
 unsupported, not silently ignored.
 
 ## Implementation choices (made by the agent session, not by the maintainer)
@@ -72,11 +73,12 @@ temporary-space estimate contribution; claim `.earc` as a fallback suffix; and
 not read CRAF archives nested inside other archives. Codec 0 is left out and is
 not a failure only when it has no stream or extradata bytes; otherwise it is
 reported unsupported. Empty sounds are counted only in a DEBUG log line, not a
-scan skipped note; the application configures no logging output. The
+scan skipped note; the application configures no logging output. Saved scan
+results are reused only when their reader revision matches the current revision;
+after a reader revision change, the next scan reads the file again. The
 [#374 amendment](architecture/decisions-amendments-december.md#amendment-2026-12-30-log-empty-sead-placeholder-sounds-at-debug-level-374)
-records this logging behavior. A scan saved before empty sounds were left out
-keeps its silent segments while the file is unchanged, until a fresh scan. The
-original CRAF change added no architecture decision or amendment.
+records this logging behavior. The original CRAF change added no architecture
+decision or amendment.
 
 ## Cost on one installation
 
@@ -116,9 +118,25 @@ with stand-in models reached decoded audio for all 51: 16 completed, and 35
 failed because the stand-in recognizer returned a word longer than the short
 clips.
 
-**Inference, not a measurement:** counting and decoding use a decoder process
-per bank and per sound, respectively. The sample ran at roughly 17 sounds per
-second, so a full scan of the installation would likely take hours.
+**Inference, not a measurement:** since #425, a one-sound bank takes one decoder
+process, and later sounds are decoded in ranges. Every bank with audio still
+starts at least one process, so a full scan of a large installation is still
+expected to be long; this has not been measured. An all-placeholder bank starts
+no decoder process.
+
+**Synthetic measurement:** three serial scans per case of a CRAF containing 24
+one-sound banks, using the test SEAD fixture and Python vgmstream stand-in;
+baseline source was exported from `8473257`. Medians were:
+
+| Banks | Decoder processes (before → after) | Scan time (before → after) |
+| --- | ---: | ---: |
+| 24 real-sound banks | 24 → 24 | 1.501 s → 1.408 s |
+| 24 placeholder-only banks | 24 → 0 | 1.484 s → 0.073 s |
+
+These are synthetic scan-job timings, not estimates for a real installation;
+the Python stand-in's process startup is much slower than vgmstream. The real
+banks also exercise the wait change, but the small timing difference is not
+isolated from process and scan variability.
 
 ## Not verified
 
