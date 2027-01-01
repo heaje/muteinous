@@ -95,6 +95,6 @@ def audio_formats(
 # samples, including through a decoder or library upgrade. Comments, refactors and
 # code that only writes files do not count. Saved scans and speech from another
 # revision are not reused. Nothing checks this automatically.
-READER_REVISION = 10
+READER_REVISION = 11
 
 AUDIO_FORMATS: tuple[AudioFormat, ...] = audio_formats()

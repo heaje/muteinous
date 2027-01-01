@@ -10,6 +10,7 @@ import av
 import numpy as np
 import pytest
 
+from muteinous.plugins.video_games.formats.audio import ogg
 from muteinous.plugins.video_games.formats.audio.ogg import OGG_FORMAT
 from muteinous.plugins.video_games.formats.errors import (
     DecodeFailed,
@@ -177,6 +178,24 @@ def test_open_rejects_bad_crc_and_truncated_page() -> None:
 def test_open_rejects_missing_eos_and_bad_codec_headers() -> None:
     data = page(vorbis_id(), flags=2)
     with pytest.raises(MalformedFormat):
+        OGG_FORMAT.open(io.BytesIO(data), len(data))
+
+
+def test_oversized_unterminated_eos_packet_is_malformed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ogg, "_MAX_PACKET", 8)
+    payload = bytes(510)
+    raw = (
+        b"OggS"
+        + bytes((0, 6))
+        + struct.pack("<QII", 0, 1, 0)
+        + bytes(4)
+        + bytes((2, 255, 255))
+        + payload
+    )
+    data = raw[:22] + struct.pack("<I", checksum(raw)) + raw[26:]
+    with pytest.raises(MalformedFormat, match="packet exceeds"):
         OGG_FORMAT.open(io.BytesIO(data), len(data))
 
 
