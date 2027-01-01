@@ -92,12 +92,14 @@ Synthetic tests use a stand-in decoder and do not show that real media decodes.
 
 ## Writing censored audio back
 
-SEAD writing is experimental and supports only HCA sounds in little-endian
+SEAD writing is experimental and supports HCA sounds in little-endian
 `sabf`/`mabf` banks (`.sab`/`.mab`): codec 7, HCA versions `0x0101`–`0x0103`
 or `0x0200`, constant bit rate, no cipher, and SEAD encryption flag 0. Material
 channels, sample rate and length must agree with the HCA header. Ogg Vorbis,
-PCM, ADPCM, encrypted, big-endian and v3 HCA are refused. SEAD banks inside
-CRAF, IoStore, ZIP, VPK, P3A or any other archive are not writable.
+PCM, ADPCM, encrypted, big-endian and v3 HCA are refused. Eligible loose banks
+are replaced in place; eligible banks in Unreal paks, whether cooked `.uexp`
+assets or direct entries, use the sibling mod-pak route. SEAD banks inside
+CRAF, IoStore, ZIP, VPK, P3A or other non-pak archives are not writable.
 
 The writer silences in place; it does not encode or re-encode, use an encoder,
 or add a dependency. HCA frames contain 1024 samples. Frames under a censored

@@ -104,7 +104,7 @@ place through the shared installer; Restore puts them back. Pak sources are
 unchanged; a sibling mod pak carries the changed entry. Unsafe copies,
 unreadable files or archives that could hide a bank, and loose banks alongside
 a pak or recognized archive block affected lines. CRAF, IoStore, ZIP, VPK, P3A
-and other archive-contained SEAD banks are not writable. See the
+and other non-pak archive-contained SEAD banks are not writable. See the
 [SEAD writing guide](fmod-isact-sead-reading.md#writing-censored-audio-back).
 UE3 package writing replaces the package with its original saved for Restore;
 the whole package is staged, so disk space follows package size. A compressed
@@ -115,8 +115,8 @@ are unchanged, and Restore removes the added pak. Signed paks and encrypted
 entries, unsafe copies or version conflicts, unreadable paks/possibly-audio
 entries, or IoStore block every pak line; encrypted indexes block except for
 SEAD when the user supplies the key. These conditions can make a whole game's
-lines unwritable. Only `.ogg` entries and cooked inline-Ogg `SoundWave` files are
-supported. See the
+lines unwritable. Supported pak writing includes `.ogg` entries, cooked
+inline-Ogg `SoundWave` files, and eligible HCA sounds in SEAD banks. See the
 [UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back) and
 [UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
 

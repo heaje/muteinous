@@ -62,6 +62,7 @@ plan. See [ZIP writing](zip-reading.md#writing-censored-audio-back),
 [Wwise writing](wwise-reading.md#writing-censored-audio-back).
 Vorbis writing also supports inline sounds in uncompressed UE3 packages and
 loose `.ogg` entries or cooked inline-Ogg `SoundWave` files in UE4 `.pak`.
+Eligible HCA sounds in SEAD banks are also writable, loose or in Unreal paks.
 Other `.pak` audio, IoStore, and P3A Vorbis entries remain unsupported.
 Every plan is marked experimental because game loading is unproven. The
 developer install command applies it only after its explicit confirmations and
@@ -72,7 +73,7 @@ final freshness check.
   folder is reported as `FOLDER_UNREADABLE` with paths; scanning again cannot
   fix it. A line blocks when it has not been analyzed,
   is unaligned or undecided, or would change and is not a supported loose
-  encoding, supported UE3/UE4 Vorbis sound, supported direct ZIP/VPK audio entry,
+  encoding, supported UE3/UE4 Vorbis sound, eligible SEAD HCA sound, supported direct ZIP/VPK audio entry,
   eligible P3A Ogg Opus entry, or supported Wwise PCM. P3A bank sounds and other
   encodings are refused. P3A
   entries use the added mod archive when its recognized route is usable;
@@ -158,10 +159,11 @@ final freshness check.
   modification time; `Installer.apply` additionally verifies the content of
   every file the plan replaces.
 
-Limits: only loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, or MP3
+Limits: loose PCM/ADPCM WAV, loose Ogg Vorbis, loose Ogg Opus, or MP3
 files, inline Ogg Vorbis in uncompressed UE3 packages, loose `.ogg` entries or
 cooked inline-Ogg `SoundWave` files in UE4 `.pak`, supported direct audio
-entries in ZIP or VPK archives, Ogg Vorbis included, eligible P3A Ogg Opus
+entries in ZIP or VPK archives, Ogg Vorbis included, eligible HCA sounds in
+SEAD banks (loose or in Unreal paks), eligible P3A Ogg Opus
 entries using the mod route or safe rewrite fallback, and already-uncompressed
 16-bit PCM Wwise media are prepared, and only
 for silence censorship. ZIP entries use the same

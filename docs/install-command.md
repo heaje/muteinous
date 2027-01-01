@@ -103,8 +103,9 @@ UE4 writing adds a sibling mod pak and leaves source paks unchanged; Restore
 removes that mod pak. Signed paks and encrypted entries, unsafe copies or version
 conflicts, unreadable paks or possibly-audio entries, and IoStore block every
 pak line; encrypted indexes block except for SEAD when the user supplies the key.
-These conditions can make a whole game's lines unwritable. Only loose `.ogg`
-entries and cooked inline-Ogg `SoundWave` files are supported.
+These conditions can make a whole game's lines unwritable. Supported pak writing
+includes loose `.ogg` entries, cooked inline-Ogg `SoundWave` files, and eligible
+HCA sounds in SEAD banks.
 See the [UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
 Scanning and speech analysis always cover the whole folder; selection does not
 limit scanning to chosen files. This command has only been tested with
