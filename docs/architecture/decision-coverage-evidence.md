@@ -1212,9 +1212,10 @@ large archives remain unverified.
 
 Only app-detected invalid structure is reported as damaged; decoder refusal,
 failure, or mismatching output is unsupported because it alone does not prove
-damage. This is an implementation choice by the agent session, not a maintainer
-decision (the issue suggested it as an option). It adds no scan category; D132
-still applies. Evidence is synthetic tests only: [decoder failure tests](../../tests/unit/plugins/video_games/formats/audio/test_decoder_limits.py),
+damage. The category is the maintainer's decision ([2027-01-01 #444 amendment](decisions-amendments-december.md#amendment-2027-01-01-report-audio-decoder-failures-as-unsupported-444));
+the other classification details are implementation choices, not maintainer
+decisions. It adds no scan category; D132 still applies. Evidence is synthetic
+tests only: [decoder failure tests](../../tests/unit/plugins/video_games/formats/audio/test_decoder_limits.py),
 [ACM fallback test](../../tests/unit/plugins/video_games/formats/audio/test_acm.py),
 and [scan failure mapping test](../../tests/integration/plugins/video_games/scanning/test_scan_decoder_limits.py).
 The rule also covers decoded output that disagrees with what the file declares
