@@ -151,6 +151,15 @@ def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
         raise ReadCancelled("SEAD read cancelled")
 
 
+def _empty_placeholder(stream: BinaryIO, material: int, size: int) -> bool:
+    codec = _read(stream, material + 5, 1, size)[0]
+    if codec != 0:
+        return False
+    extra_size = struct.unpack("<I", _read(stream, material + 0x14, 4, size))[0]
+    stream_size = struct.unpack("<I", _read(stream, material + 0x18, 4, size))[0]
+    return bool(extra_size == 0 and stream_size == 0)
+
+
 def _material_offsets(
     stream: BinaryIO,
     size: int,
@@ -179,9 +188,8 @@ def _listing(
 ) -> SoundListing:
     magic = _check_header(stream, size, max_bytes)
     section = _section_layout(stream, size, magic)
-    if struct.unpack("<H", _read(stream, section + 4, 2, size))[0] == 0:
+    if not _material_offsets(stream, size, section, cancelled):
         return SoundListing(())
-    _material_offsets(stream, size, section, cancelled)
     return SoundListing((Sound("0", 0, size),))
 
 
@@ -197,14 +205,10 @@ def _check_material(
         if not 1 <= index <= len(offsets):
             raise MalformedFormat("SEAD subsong index is out of range")
         material = offsets[index - 1]
+        if _empty_placeholder(stream, material, size):
+            raise SkippedContent("SEAD codec 0 sound is empty")
         codec = _read(stream, material + 5, 1, size)[0]
         if codec == 0:
-            extra_size = struct.unpack("<I", _read(stream, material + 0x14, 4, size))[0]
-            stream_size = struct.unpack("<I", _read(stream, material + 0x18, 4, size))[
-                0
-            ]
-            if extra_size == 0 and stream_size == 0:
-                raise SkippedContent("SEAD codec 0 sound is empty")
             raise UnsupportedFormat("SEAD codec 0 sound with data is not supported")
         if codec != HCA_CODEC_ID:
             return
@@ -231,6 +235,22 @@ def _check_material(
                 if value:
                     raise UnsupportedFormat(_ENCRYPTED)
             position += 1
+
+
+def _known_empty_count(
+    path: Path, cancelled: Callable[[], bool] | None, max_bytes: int
+) -> int | None:
+    _check_cancelled(cancelled)
+    size = path.stat().st_size
+    with path.open("rb", buffering=MATERIAL_READ_BUFFER_SIZE) as stream:
+        magic = _check_header(stream, size, max_bytes)
+        section = _section_layout(stream, size, magic)
+        offsets = _material_offsets(stream, size, section, cancelled)
+        for material in offsets:
+            _check_cancelled(cancelled)
+            if not _empty_placeholder(stream, material, size):
+                return None
+        return len(offsets)
 
 
 def sead_format(
@@ -268,6 +288,9 @@ def sead_format(
             max_bytes=limits.max_bank_bytes,
             before_open=lambda path, index, check_cancelled: _check_material(
                 path, index, check_cancelled, limits.max_bank_bytes
+            ),
+            known_count=lambda path, check_cancelled: _known_empty_count(
+                path, check_cancelled, limits.max_bank_bytes
             ),
         )
 

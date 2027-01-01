@@ -98,6 +98,9 @@ def index_upk(
                     continue
                 try:
                     package = read_package(stream, size, cancelled=cancelled)
+                    if package.modified:
+                        unchecked.add(path)
+                        continue
                     if "SoundNodeWave" not in package.names:
                         continue
                     if len(package.exports) > MAX_SOUND_EXPORTS:

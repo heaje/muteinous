@@ -22,7 +22,10 @@ SEAD banks inside cooked Unreal pak assets are also supported; see the
 [cooked-asset section](unreal-pak-reading.md#sead-banks-in-cooked-assets-408).
 SEAD banks in IoStore `.uasset` chunks are supported as well; see the
 [IoStore cooked-assets section](unreal-iostore-reading.md#sead-banks-in-cooked-assets-408).
-A SEAD bank with no materials lists no sounds and no problems.
+SEAD banks with no material entry inside the file, and ISACT banks whose
+well-formed chunks contain no sample list, list no sounds and are not failures;
+they are remembered like other empty files on rescan. Damaged banks are still
+reported. These rules are checked with synthetic files only.
 
 The [approved decoder order](architecture/decisions-amendments-december.md#amendment-2026-12-24-extend-vgmstream-r2168-decoder-approval-236)
 is PyAV first, followed by vgmstream and then other decoders. PyAV does not

@@ -69,6 +69,7 @@ class Package:
         imports: tuple[Import, ...],
         exports: tuple[Export, ...],
         licensee: int,
+        modified: bool = False,
     ) -> None:
         self.file_size = file_size
         self.method = method
@@ -76,6 +77,7 @@ class Package:
         self.logical_size = logical_size
         self.version = version
         self.licensee = licensee
+        self.modified = modified
         self.names = names
         self.imports = imports
         self.exports = exports
@@ -184,6 +186,10 @@ def _read_package_body(
     version: int,
     licensee: int,
     *,
+    table_gap: int = 0,
+    compression_gap: int = 0,
+    variant: bool = False,
+    name_tail: int = 8,
     cancelled: Callable[[], bool] | None = None,
 ) -> Package:
     def check() -> None:
@@ -201,7 +207,7 @@ def _read_package_body(
     stream.seek(
         stream.tell() + (folder_length if folder_length > 0 else -folder_length * 2)
     )
-    stream.seek(stream.tell() + 4)  # package flags
+    stream.seek(stream.tell() + 4 + table_gap)  # package flags and optional gap
     (
         name_count,
         name_offset,
@@ -220,21 +226,25 @@ def _read_package_body(
     if generations < 0 or generations > 1024:
         raise MalformedFormat("Invalid Unreal package generation count")
     stream.seek(stream.tell() + generations * (12 if version >= 322 else 8))
-    stream.seek(stream.tell() + 8)  # engine and cooker versions
+    stream.seek(stream.tell() + 8 + compression_gap)  # engine/cooker and optional gap
     compression_flags = struct.unpack("<I", _exact(stream, 4))[0]
     chunk_count = _i32(stream)
     if chunk_count < 0 or chunk_count > MAX_CHUNKS:
         raise UnsupportedFormat("Unreal package chunk count exceeds limit")
     method_id = compression_flags & 15
-    if compression_flags & ~_ALLOWED_FLAGS or method_id not in (0, 1, 2):
+    if compression_flags == 0x400:
+        method_id = 4
+        method = "Oodle"
+    elif compression_flags & ~_ALLOWED_FLAGS or method_id not in (0, 1, 2):
         raise UnsupportedFormat("Unsupported Unreal package compression")
+    else:
+        method = {1: "Zlib", 2: "LZO"}.get(method_id, "")
     if method_id == 0 and chunk_count:
         raise UnsupportedFormat("Uncompressed Unreal package declares chunks")
     raw_chunks = [
         struct.unpack("<IIII", _exact(stream, 16)) for _ in range(chunk_count)
     ]
     data_start = stream.tell()
-    method = {1: "Zlib", 2: "LZO"}.get(method_id, "")
     chunks: list[Chunk] = []
     logical_end: int | None = None
     stored_end = data_start
@@ -315,6 +325,23 @@ def _read_package_body(
         or import_count > MAX_TABLE
     ):
         raise UnsupportedFormat("Unreal package table exceeds supported limit")
+    if variant:
+
+        def name_table_ends(tail: int) -> bool:
+            cursor = _Cursor(temporary, stream, name_offset)
+            try:
+                for _ in range(name_count):
+                    cursor.string()
+                    if tail:
+                        cursor.take(tail)
+            except MalformedFormat:
+                return False
+            return cursor.pos == import_offset
+
+        if name_table_ends(0):
+            name_tail = 0
+        elif name_table_ends(8):
+            name_tail = 8
     try:
         if (
             name_offset < 0
@@ -337,7 +364,8 @@ def _read_package_body(
                     "Unreal package name table exceeds supported limit"
                 )
             names.append(name)
-            names_cursor.take(8)
+            if name_tail:
+                names_cursor.take(name_tail)
         imports_cursor = _Cursor(temporary, stream, import_offset)
         imports = []
         for _ in range(import_count):
@@ -449,6 +477,7 @@ def _read_package_body(
         tuple(imports),
         tuple(exports),
         licensee,
+        variant,
     )
 
 
@@ -488,6 +517,105 @@ def read_package(
         raise MalformedFormat("Invalid Unreal package tag")
     version, licensee = struct.unpack("<HH", _exact(stream, 4))
     with package_reading(licensee):
-        return _read_package_body(
-            stream, file_size, version, licensee, cancelled=cancelled
-        )
+        try:
+            stream.seek(8)
+            return _read_package_body(
+                stream, file_size, version, licensee, cancelled=cancelled
+            )
+        except _CutOff:
+            raise
+        except (MalformedFormat, UnsupportedFormat) as original:
+            if licensee == 0:
+                raise
+            choices = _variant_headers(stream, file_size, version)
+            if not choices:
+                raise original
+            choices.sort(key=lambda item: (item[2], -item[0], -item[1]), reverse=True)
+            table_gap, compression_gap, _compressed = choices[0]
+            stream.seek(8)
+            variant = _read_package_body(
+                stream,
+                file_size,
+                version,
+                licensee,
+                table_gap=table_gap,
+                compression_gap=compression_gap,
+                variant=True,
+                cancelled=cancelled,
+            )
+            return variant
+
+
+def _variant_headers(
+    stream: BinaryIO, file_size: int, version: int
+) -> list[tuple[int, int, bool]]:
+    """Return structurally plausible modified headers without reading tables."""
+    result: list[tuple[int, int, bool]] = []
+    for table_gap in (0, 4):
+        for compression_gap in (0, 8):
+            try:
+                stream.seek(8)
+                _i32(stream)
+                folder_length = _i32(stream)
+                if folder_length == -(1 << 31) or abs(folder_length) > 1024:
+                    continue
+                stream.seek(
+                    stream.tell()
+                    + (folder_length if folder_length > 0 else -folder_length * 2)
+                )
+                stream.seek(stream.tell() + 4 + table_gap)
+                (
+                    name_count,
+                    name_offset,
+                    export_count,
+                    export_offset,
+                    import_count,
+                    import_offset,
+                ) = (_i32(stream) for _ in range(6))
+                depends_offset = _i32(stream) if version >= 415 else 0
+                stream.seek(stream.tell() + (12 if version >= 623 else 0))
+                stream.seek(stream.tell() + (4 if version >= 584 else 0) + 16)
+                generations = _i32(stream)
+                if not 0 <= generations <= 1024:
+                    continue
+                stream.seek(stream.tell() + generations * (12 if version >= 322 else 8))
+                stream.seek(stream.tell() + 8 + compression_gap)
+                flags = struct.unpack("<I", _exact(stream, 4))[0]
+                chunk_count = _i32(stream)
+                if not (
+                    0 <= name_count <= MAX_TABLE
+                    and 0 <= export_count <= MAX_TABLE
+                    and 0 <= import_count <= MAX_TABLE
+                ):
+                    continue
+                if not (
+                    0 <= name_offset <= import_offset <= export_offset <= depends_offset
+                ):
+                    continue
+                if chunk_count < 0 or chunk_count > MAX_CHUNKS:
+                    continue
+                if flags == 0x400:
+                    method = "Oodle"
+                elif flags == 0:
+                    method = ""
+                elif flags == 1:
+                    method = "Zlib"
+                elif flags == 2:
+                    method = "LZO"
+                else:
+                    continue
+                if (not method) != (chunk_count == 0):
+                    continue
+                chunk_pos = stream.tell()
+                first_logical = (
+                    struct.unpack("<I", _exact(stream, 4))[0] if chunk_count else None
+                )
+                header_end = chunk_pos + chunk_count * 16
+                if chunk_count and first_logical != name_offset:
+                    continue
+                if not chunk_count and header_end > name_offset:
+                    continue
+                result.append((table_gap, compression_gap, bool(method)))
+            except MalformedFormat, OSError, struct.error:
+                continue
+    return result
