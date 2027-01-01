@@ -5,6 +5,7 @@ from muteinous.core.scan import ScanFailureKind, ScanResult
 from muteinous.infrastructure.jobs.queue import JobQueue
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.infrastructure.tools.vgmstream import DecodeLimits, VgmstreamDecoder
+from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.scanning.job import submit_scan, validate_scan_plan
 from tests.support.audio_banks import fmod_container, fsb5
@@ -52,8 +53,14 @@ def test_scan_reports_decoder_failures_as_unsupported(
         assert isinstance(failed, ScanResult)
         assert "voice.wem" in failed.failures
         assert any(key.startswith("music.bank") for key in failed.failures)
-        assert failed.failures["voice.wem"].kind == ScanFailureKind.UNSUPPORTED
-        assert failed.failures["truncated.wem"].kind == ScanFailureKind.MALFORMED
+        assert (
+            failed.failures[SourceAssetId("voice.wem")].kind
+            == ScanFailureKind.UNSUPPORTED
+        )
+        assert (
+            failed.failures[SourceAssetId("truncated.wem")].kind
+            == ScanFailureKind.MALFORMED
+        )
 
         limited_job = submit_scan(
             queue,
@@ -68,8 +75,17 @@ def test_scan_reports_decoder_failures_as_unsupported(
         assert isinstance(limited, ScanResult)
         assert "voice.wem" in limited.failures
         assert any(key.startswith("music.bank") for key in limited.failures)
-        assert limited.failures["voice.wem"].kind == ScanFailureKind.UNSUPPORTED
-        assert "44 bytes output limit" in limited.failures["voice.wem"].detail
-        assert limited.failures["truncated.wem"].kind == ScanFailureKind.MALFORMED
+        assert (
+            limited.failures[SourceAssetId("voice.wem")].kind
+            == ScanFailureKind.UNSUPPORTED
+        )
+        assert (
+            "44 bytes output limit"
+            in limited.failures[SourceAssetId("voice.wem")].detail
+        )
+        assert (
+            limited.failures[SourceAssetId("truncated.wem")].kind
+            == ScanFailureKind.MALFORMED
+        )
     finally:
         queue.close()

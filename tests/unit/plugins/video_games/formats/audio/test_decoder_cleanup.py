@@ -18,7 +18,7 @@ from muteinous.plugins.video_games.formats.audio.embedded import (
 from muteinous.plugins.video_games.formats.audio.staged import bank_stage
 from muteinous.plugins.video_games.formats.audio.wem import WEMReader
 from muteinous.plugins.video_games.formats.errors import (
-    MalformedFormat,
+    DecodeFailed,
     ReadCancelled,
     UnsupportedFormat,
 )
@@ -106,7 +106,7 @@ def test_wem_results_survive_cleanup_failure(
         )
     _assert_warned_directories(cleanup_failure, caplog, 2)
 
-    with pytest.raises(MalformedFormat):
+    with pytest.raises(DecodeFailed):
         WEMReader(
             io.BytesIO(data),
             len(data),
