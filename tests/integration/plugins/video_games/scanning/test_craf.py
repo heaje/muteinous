@@ -1,10 +1,12 @@
 import logging
+import struct
+import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from muteinous.core.scan import ScanResult
+from muteinous.core.scan import ScanFailure, ScanFailureKind, ScanResult
 from muteinous.core.speech.analysis import SpeechAssessmentKind
 from muteinous.core.speech.results import SpeechScanResult
 from muteinous.infrastructure.inference.pipeline import SpeechPlan
@@ -196,6 +198,50 @@ def test_craf_empty_sounds_rescan_and_speech(tmp_path: Path, caplog: Any) -> Non
     assert set(speech.assessments) == real
 
 
+def test_craf_placeholder_first_keeps_real_sound_index(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, positions = build_craf([(sead_bank(codecs=[0, 7]), False)])
+    (root / "voice.data").write_bytes(archive)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    with make_queue() as queue:
+        result = _scan(queue, namespace, root, audio_formats(stand_in_provider()))
+
+    assert {segment.id for segment in result.segments} == {
+        f"craf:voice.data::{positions[0]}::0/2"
+    }
+    assert result.failures == {}
+
+
+def test_craf_all_placeholder_bank_starts_no_decoder_process(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    archive, _ = build_craf([(sead_bank(codecs=[0, 0]), False)])
+    (root / "voice.data").write_bytes(archive)
+    calls: list[object] = []
+    real_popen = subprocess.Popen
+
+    def tracked_popen(*args: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+        calls.append(args[0])
+        return real_popen(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "Popen", tracked_popen)
+    with make_queue() as queue:
+        result = _scan(
+            queue,
+            ProvisionalNamespace("video-games", "known-originals"),
+            root,
+            audio_formats(stand_in_provider()),
+        )
+
+    assert calls == []
+    assert result.segments == ()
+    assert result.failures == {}
+    assert result.skipped == {}
+
+
 def test_craf_empty_containers_reuse_change_and_persistence(tmp_path: Path) -> None:
     root = tmp_path / "install"
     root.mkdir()
@@ -295,3 +341,66 @@ def test_loose_sead_empty_sounds_rescan(tmp_path: Path, caplog: Any) -> None:
     assert second.skipped == {}
     assert second.empty_containers == first.empty_containers
     assert not reads
+
+
+def test_loose_placeholder_sead_and_empty_isb_rescan(tmp_path: Path) -> None:
+    root = tmp_path / "install"
+    root.mkdir()
+    sead = bytearray(sead_bank())
+    struct.pack_into("<I", sead, 0x70, 0xFFFFFFFF)
+    (root / "empty.sab").write_bytes(sead)
+    empty_isb = b"RIFF" + struct.pack("<I", 4) + b"isbf"
+    (root / "empty.isb").write_bytes(empty_isb)
+    damaged = bytearray(sead_bank())
+    struct.pack_into("<I", damaged, 0x0C, len(damaged) + 1)
+    (root / "damaged.sab").write_bytes(damaged)
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    reads: list[tuple[str, SourceAssetId]] = []
+    with make_queue() as queue:
+        first = _scan(
+            queue,
+            namespace,
+            root,
+            formats,
+            on_read=lambda format_id, asset: reads.append((format_id, asset)),
+        )
+        reads.clear()
+        old_empty_failures = {
+            SourceAssetId("empty.sab::0"): ScanFailure(
+                ScanFailureKind.MALFORMED, "old empty-bank failure"
+            ),
+            SourceAssetId("empty.isb::0"): ScanFailure(
+                ScanFailureKind.MALFORMED, "old empty-bank failure"
+            ),
+        }
+        previous = replace(
+            first,
+            failures={**first.failures, **old_empty_failures},
+            empty_containers={},
+        )
+        second = _scan(
+            queue,
+            namespace,
+            root,
+            formats,
+            previous=previous,
+            on_read=lambda format_id, asset: reads.append((format_id, asset)),
+        )
+    assert first.segments == ()
+    assert set(first.empty_containers) == {
+        SourceAssetId("empty.sab"),
+        SourceAssetId("empty.isb"),
+    }
+    assert SourceAssetId("damaged.sab") in first.failures
+    assert (
+        first.failures[SourceAssetId("damaged.sab")].kind is ScanFailureKind.MALFORMED
+    )
+    assert not reads
+    assert SourceAssetId("empty.sab::0") not in second.failures
+    assert SourceAssetId("empty.isb::0") not in second.failures
+    assert second.empty_containers == first.empty_containers
+    assert SourceAssetId("damaged.sab") in second.failures
+    assert (
+        second.failures[SourceAssetId("damaged.sab")].kind is ScanFailureKind.MALFORMED
+    )

@@ -1019,6 +1019,23 @@ limits; damaged real files; and Linux/macOS beyond CI.
 
 ## Unreal Engine 3 packages and chained Wwise streams (#255)
 
+2026-12-31 modified-engine update (#436): the
+[package reader](../../src/muteinous/plugins/video_games/formats/audio/upk.py),
+[container reader](../../src/muteinous/plugins/video_games/formats/containers/upk.py),
+[package tests](../../tests/unit/plugins/video_games/formats/test_upk.py),
+[audio tests](../../tests/integration/plugins/video_games/scanning/test_upk.py),
+and [guide](../unreal-package-reading.md) document structural modified-layout
+recognition, embedded Wwise and ISACT bank listing, bank references, Oodle via
+the existing optional package, and conservative writer refusal. Synthetic tests
+cover header variants, Oodle with a stand-in module, damage, banks, references,
+writer refusal, scan/rescan, and speech-analysis integration. On one Windows
+PC, samples from one modified-engine installation listed 609 packages with no
+refusals; sampled bank media and a standard-engine comparison are summarized in
+the guide. Real embedded-bank decoding, full modified-installation scanning and
+speech analysis, complete reference resolution, listening, and Linux/macOS
+real-data behavior are not verified. These are implementation choices, not a
+new maintainer decision or amendment.
+
 2026-12-30 reporting update (#411): [package reader](../../src/muteinous/plugins/video_games/formats/containers/upk.py),
 [synthetic tests](../../tests/unit/plugins/video_games/formats/test_upk.py), [guide](../unreal-package-reading.md)
 and [amendment](decisions-amendments-december.md#amendment-2026-12-30-report-a-cut-off-modified-engine-unreal-package-as-damaged-411)

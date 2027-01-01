@@ -12,18 +12,29 @@ from muteinous.infrastructure.persistence.performance_settings import (
 )
 from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespace
 from muteinous.models.source import SourceAssetId
+from muteinous.plugins.video_games.formats.audio.base import AudioFormat
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
-from muteinous.plugins.video_games.formats.audio.upk import upk_format
 from muteinous.plugins.video_games.scanning.job import submit_scan
 from muteinous.plugins.video_games.scanning.speech import submit_speech_analysis
 from tests.support.scanning import make_queue, originals
 from tests.support.speech import FakeAligner, FakeRecognizer, speech_pipeline
-from tests.support.upk import build_upk, synthetic_ogg
+from tests.support.upk import (
+    audio_less_wave,
+    build_standin_isact_blob,
+    build_upk,
+    build_upk_exports,
+    make_upk_format,
+    synthetic_ogg,
+    wave_with_isact,
+    wwise_export,
+)
+from tests.support.wwise import stand_in_provider
 
 
 def _scan(
     root: Path,
     *,
+    formats: tuple[AudioFormat, ...] | None = None,
     previous: ScanResult | None = None,
     on_read: Callable[[str, object], None] | None = None,
     namespace: ProvisionalNamespace | None = None,
@@ -36,7 +47,7 @@ def _scan(
             namespace=namespace,
             root=root,
             check_original=originals,
-            formats=audio_formats(),
+            formats=formats or audio_formats(),
             previous=previous,
             on_read=on_read,
         )
@@ -64,7 +75,7 @@ def _write_pointer(root: Path, size: int, offset: int) -> None:
 def _write_target(path: Path, audio: bytes) -> tuple[int, int]:
     data = build_upk(audio)
     path.write_bytes(data)
-    sound_format = upk_format()
+    sound_format = make_upk_format()
     assert sound_format.sounds is not None
     listing = sound_format.sounds(io.BytesIO(data), len(data))
     sound = listing.sounds[0]
@@ -196,6 +207,118 @@ def test_upk_package_sound_is_scanned(tmp_path: Path) -> None:
     assert {segment.id for segment in result.segments} == {
         segment.id for segment in rescan.segments
     }
+    assert isinstance(speech, SpeechScanResult)
+    assert all(
+        assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+        for assessment in speech.assessments.values()
+    )
+
+
+def test_embedded_bank_reference_scans_rescans_and_reopens(
+    tmp_path: Path,
+) -> None:
+    for case in ("nested-export-path", "package-stem-path"):
+        root = tmp_path / case
+        root.mkdir()
+        bank_exports: tuple[tuple[str, str, int, tuple[int, ...], bytes], ...]
+        if case == "nested-export-path":
+            bank_exports = (
+                ("GenericOuter", "Pkg", 0, (), b""),
+                ("GenericOuter", "Group", 1, (), b""),
+                ("WwiseBank", "Bank", 2, (), wwise_export()[4]),
+            )
+            bank_path = root / "banks.upk"
+        else:
+            bank_exports = (
+                ("GenericOuter", "Group", 0, (), b""),
+                ("WwiseBank", "Bank", 1, (), wwise_export()[4]),
+            )
+            bank_path = root / "Pkg.upk"
+        bank_path.write_bytes(build_upk_exports(bank_exports))
+        reference = build_upk_exports(
+            (audio_less_wave(objects=(-4,)),),
+            imports=(("Pkg", 0), ("Group", -2), ("Bank", -3)),
+        )
+        (root / "reference.upk").write_bytes(reference)
+
+        namespace = ProvisionalNamespace("video-games", "known-originals")
+        formats = audio_formats(stand_in_provider())
+        first = _scan(root, formats=formats, namespace=namespace)
+        assert first.complete, first.failures
+        expected_path = (
+            "Pkg.Group.Bank" if case == "nested-export-path" else "Group.Bank"
+        )
+        assert {segment.id for segment in first.segments} == {
+            f"upk:{bank_path.name}::{expected_path}::7"
+        }
+        rescan = _scan(root, formats=formats, previous=first, namespace=namespace)
+        assert {segment.id for segment in rescan.segments} == {
+            segment.id for segment in first.segments
+        }
+
+        pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+        with make_queue() as queue:
+            job = submit_speech_analysis(
+                queue,
+                namespace=namespace,
+                scan=first,
+                root=root,
+                check_original=originals,
+                plan=SpeechPlan(
+                    engine="parakeet", models=(), signature=pipeline.signature
+                ),
+                performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+                pipeline_factory=lambda _plan: pipeline,
+                formats=formats,
+            )
+            assert queue.drain(10)
+            speech = queue.snapshot(job).result
+        assert isinstance(speech, SpeechScanResult)
+        assert all(
+            assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED
+            for assessment in speech.assessments.values()
+        )
+
+        missing = tmp_path / f"{case}-missing"
+        missing.mkdir()
+        (missing / "reference.upk").write_bytes(reference)
+        absent = _scan(missing)
+        failure = absent.failures[SourceAssetId("reference.upk::")]
+        assert "audio data in another file" in failure.detail
+
+
+def test_inline_isact_bank_scans_rescans_and_reopens(tmp_path: Path) -> None:
+    root = tmp_path / "isact"
+    root.mkdir()
+    (root / "embedded.upk").write_bytes(
+        build_upk_exports((wave_with_isact(build_standin_isact_blob()),))
+    )
+    namespace = ProvisionalNamespace("video-games", "known-originals")
+    formats = audio_formats(stand_in_provider())
+    first = _scan(root, formats=formats, namespace=namespace)
+    assert first.complete, first.failures
+    assert {segment.id for segment in first.segments} == {"upk:embedded.upk::Wave::0/1"}
+
+    rescan = _scan(root, formats=formats, previous=first, namespace=namespace)
+    assert {segment.id for segment in rescan.segments} == {
+        segment.id for segment in first.segments
+    }
+
+    pipeline = speech_pipeline(FakeRecognizer(), FakeAligner())
+    with make_queue() as queue:
+        job = submit_speech_analysis(
+            queue,
+            namespace=namespace,
+            scan=first,
+            root=root,
+            check_original=originals,
+            plan=SpeechPlan(engine="parakeet", models=(), signature=pipeline.signature),
+            performance=PerformanceSettings(RecommendedSettings(1, 2, 1)),
+            pipeline_factory=lambda _plan: pipeline,
+            formats=formats,
+        )
+        assert queue.drain(10)
+        speech = queue.snapshot(job).result
     assert isinstance(speech, SpeechScanResult)
     assert all(
         assessment.kind == SpeechAssessmentKind.SPEECH_RECOGNIZED

@@ -148,6 +148,13 @@ def test_non_target_identical_copy_refuses_edit(tmp_path: Path) -> None:
     assert plan.problems["target"].value == "compressed"
 
 
+def test_index_marks_modified_packages_unchecked(tmp_path: Path) -> None:
+    package = tmp_path / "modified.upk"
+    package.write_bytes(build_upk(synthetic_ogg(12000), licensee=7, table_gap=True))
+    index = index_upk((("modified.upk", package),))
+    assert index.unchecked == ("modified.upk",)
+
+
 def test_compressed_target_and_unreadable_package_refuse(tmp_path: Path) -> None:
     ogg, pcm, instruction = _setup(tmp_path)
     compressed, broken = tmp_path / "compressed", tmp_path / "broken"

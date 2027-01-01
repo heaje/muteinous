@@ -14,6 +14,7 @@ def resolve_references(
     locations: Mapping[SourceAssetId, Iterable[tuple[str, tuple[int, int]]]],
     references: Mapping[SourceAssetId, Iterable[SoundReference]],
     cancelled: Callable[[], bool] = lambda: False,
+    banks: Iterable[str] = (),
 ) -> dict[SourceAssetId, ScanFailure]:
     """Report references not established by every matching candidate package."""
     candidate_list = tuple(candidates)
@@ -36,6 +37,7 @@ def resolve_references(
             owner_packages[owner].setdefault(stem, []).append(asset)
 
     data_index: dict[tuple[str, int, int], set[SourceAssetId]] = {}
+    bank_index = {path.casefold() for path in banks}
     for asset, sounds in locations.items():
         for path, (size, offset) in sounds:
             key = (path.casefold(), size, offset)
@@ -48,6 +50,10 @@ def resolve_references(
             if cancelled():
                 raise ScanCancelled("Scan cancelled")
             owner = reference.owner.casefold()
+            if reference.banks:
+                if not any(path.casefold() in bank_index for path in reference.banks):
+                    unmet += 1
+                continue
             if not owner:
                 unmet += 1
                 continue

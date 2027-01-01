@@ -93,6 +93,8 @@ class StagedVgmstreamBank(StagedBank):
         before_open: (
             Callable[[Path, int, Callable[[], bool] | None], None] | None
         ) = None,
+        known_count: Callable[[Path, Callable[[], bool] | None], int | None]
+        | None = None,
     ) -> None:
         if size > max_bytes:
             raise UnsupportedFormat(
@@ -103,6 +105,7 @@ class StagedVgmstreamBank(StagedBank):
         self.path = Path(self._directory.name) / f"media{extension}"
         self.format_id = format_id
         self._before_open = before_open
+        self._known_count = known_count
         self._first: (
             tuple[tempfile.TemporaryDirectory[str] | None, DecodedWave | ToolError]
             | None
@@ -137,6 +140,16 @@ class StagedVgmstreamBank(StagedBank):
     def count(
         self, *, cancelled: Callable[[], bool] | None = None, first_needed: bool = False
     ) -> int:
+        if self._known_count is not None:
+            try:
+                count = self._known_count(self.path, cancelled)
+            except MalformedFormat, UnsupportedFormat, OSError:
+                count = None
+            if count is not None:
+                if count > MAX_BANK_SOUNDS:
+                    raise UnsupportedFormat("subsong count exceeds supported limit")
+                self._total = count
+                return count
         first_error: ToolError | None = None
         if first_needed:
             try:

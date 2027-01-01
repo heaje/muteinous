@@ -171,6 +171,73 @@ def test_sead_bank_without_materials_lists_empty(kind: bytes) -> None:
     assert listing.problems == ()
 
 
+@pytest.mark.parametrize("kind", [b"sabf", b"mabf"])
+def test_sead_placeholder_material_offsets_list_empty(kind: bytes) -> None:
+    empty = bytearray(sead_bank(kind))
+    section = 0x20 + (4 if kind == b"sabf" else 3) * 0x10
+    struct.pack_into("<I", empty, section + 0x10, 0xFFFFFFFF)
+    listing = _list(sead_format(stand_in_provider()), bytes(empty))
+    assert listing.sounds == ()
+    assert listing.problems == ()
+
+    mixed = bytearray(sead_bank(kind, codecs=[7, 7]))
+    struct.pack_into("<I", mixed, section + 0x10, 0xFFFFFFFF)
+    assert len(_list(sead_format(stand_in_provider()), bytes(mixed)).sounds) == 1
+
+
+def test_sead_material_offset_table_past_end_is_malformed() -> None:
+    value = bytearray(sead_bank())
+    section = 0x20 + 4 * 0x10
+    struct.pack_into("<H", value, section + 4, 100)
+    with pytest.raises(MalformedFormat):
+        _list(sead_format(), bytes(value))
+
+
+def _isb_chunks(*chunks: bytes) -> bytes:
+    body = b"isbf" + b"".join(chunks)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def _isb_list(kind: bytes, *children: bytes) -> bytes:
+    body = kind + b"".join(children)
+    return b"LIST" + struct.pack("<I", len(body)) + body
+
+
+def test_isb_well_formed_banks_without_samples_list_empty() -> None:
+    for bank in (
+        _isb_chunks(),
+        _isb_chunks(b"JUNK" + struct.pack("<I", 2) + b"ok"),
+        _isb_chunks(_isb_list(b"fldr")),
+    ):
+        listing = _list(isb_format(), bank)
+        assert listing.sounds == ()
+        assert listing.problems == ()
+
+
+def test_isb_sample_lists_and_damaged_chunk_is_not_empty() -> None:
+    sample = _isb_list(b"samp", b"sample")
+    folder = _isb_list(b"fldr", sample)
+    assert len(_list(isb_format(), _isb_chunks(sample)).sounds) == 1
+    assert len(_list(isb_format(), _isb_chunks(folder)).sounds) == 1
+    overrun = b"JUNK" + struct.pack("<I", 50) + b"x"
+    assert len(_list(isb_format(), _isb_chunks(overrun)).sounds) == 1
+    assert len(_list(isb_format(), isb_bank()).sounds) == 1
+
+
+def test_isb_listing_honors_cancellation() -> None:
+    descriptor = isb_format()
+    assert descriptor.sounds is not None
+    with pytest.raises(ReadCancelled):
+        descriptor.sounds(
+            io.BytesIO(_isb_chunks()), len(_isb_chunks()), cancelled=lambda: True
+        )
+    assert descriptor.minimum_temporary is not None
+    with pytest.raises(ReadCancelled):
+        descriptor.minimum_temporary(
+            io.BytesIO(_isb_chunks()), len(_isb_chunks()), cancelled=lambda: True
+        )
+
+
 @pytest.mark.parametrize(
     ("version", "header_size", "count"),
     [(1, 36, 0), (1, 40, 9), (5, 72, 1), (5, 36, 8)],

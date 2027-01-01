@@ -334,7 +334,10 @@ class VgmstreamDecoder:
                             "vgmstream exceeded the "
                             f"{limits.timeout_seconds:g}-second time limit"
                         )
-                    time.sleep(0.01)
+                    try:
+                        child.wait(timeout=0.01)
+                    except subprocess.TimeoutExpired:
+                        pass
                 _sizes(wave, stdout, stderr, limits, batch_budget)
                 if child.returncode == 0xC0000135 or child.returncode == -1073741515:
                     raise ToolUnavailable("vgmstream dependency is unavailable")
