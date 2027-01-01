@@ -6,6 +6,7 @@ import struct
 import subprocess
 from collections.abc import Callable, Iterator
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from threading import Event
 from typing import BinaryIO, cast
@@ -32,7 +33,7 @@ from muteinous.infrastructure.storage.scan_persistence import ProvisionalNamespa
 from muteinous.models.segment import SegmentKey
 from muteinous.models.source import SourceAssetId
 from muteinous.plugins.video_games.discovery import probe_installation, select_folder
-from muteinous.plugins.video_games.formats.audio import ogg
+from muteinous.plugins.video_games.formats.audio import mp3
 from muteinous.plugins.video_games.formats.audio.ast import AST_FORMAT, ASTReader
 from muteinous.plugins.video_games.formats.audio.base import AudioFormat, SoundListing
 from muteinous.plugins.video_games.formats.audio.containers import ContainerEvidence
@@ -68,6 +69,24 @@ def write_opus(path: Path) -> bytes:
         np.full((1, 4800), 1200, dtype=np.int16), format="s16", layout="mono"
     )
     frame.sample_rate = 48000
+    for packet in stream.encode(frame):
+        output.mux(packet)
+    for packet in stream.encode(None):
+        output.mux(packet)
+    output.close()
+    return path.read_bytes()
+
+
+def write_mp3(path: Path) -> bytes:
+    output = av.open(str(path), mode="w", format="mp3")
+    stream = output.add_stream("libmp3lame", rate=44100)
+    stream.codec_context.layout = "mono"
+    frame = av.AudioFrame.from_ndarray(
+        np.full((1, 4800), 1200, dtype=np.int16), format="s16", layout="mono"
+    )
+    frame.sample_rate = 44100
+    frame.pts = 0
+    frame.time_base = Fraction(1, 44100)
     for packet in stream.encode(frame):
         output.mux(packet)
     for packet in stream.encode(None):
@@ -119,14 +138,19 @@ def test_wwise_bank_and_package_scan_complete_sounds(tmp_path: Path) -> None:
     assert not scan.failures
 
 
-def test_ogg_reader_limit_and_corruption_map_to_scan_failure_kinds(
+def test_mp3_reader_limit_and_corruption_map_to_scan_failure_kinds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(ogg, "_MAX_PACKET", 8)
-    source = write_opus(tmp_path / "limited.ogg")
-    damaged = bytearray(source)
-    damaged[22] ^= 1
-    (tmp_path / "malformed.ogg").write_bytes(damaged)
+    monkeypatch.setattr(mp3, "MAX_APEV2_TRAILER_BYTES", 40)
+    source = write_mp3(tmp_path / "limited.mp3")
+    body = b"item-value"
+    tag_size = len(body) + 32
+    descriptor = b"APETAGEX" + struct.pack("<IIII", 2000, tag_size, 1, 0) + bytes(8)
+    (tmp_path / "limited.mp3").write_bytes(source + descriptor + body + descriptor)
+    malformed_descriptor = (
+        b"APETAGEX" + struct.pack("<IIII", 2000, 100, 1, 0) + bytes(8)
+    )
+    (tmp_path / "malformed.mp3").write_bytes(source + malformed_descriptor)
     with make_queue() as queue:
         scan = result(
             queue,
@@ -139,10 +163,10 @@ def test_ogg_reader_limit_and_corruption_map_to_scan_failure_kinds(
             ),
         )
     assert (
-        scan.failures[SourceAssetId("limited.ogg")].kind == ScanFailureKind.UNSUPPORTED
+        scan.failures[SourceAssetId("limited.mp3")].kind == ScanFailureKind.UNSUPPORTED
     )
     assert (
-        scan.failures[SourceAssetId("malformed.ogg")].kind == ScanFailureKind.MALFORMED
+        scan.failures[SourceAssetId("malformed.mp3")].kind == ScanFailureKind.MALFORMED
     )
 
 

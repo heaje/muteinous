@@ -165,7 +165,7 @@ class OGGReader:
             completed: list[bytes] = []
             for length in lacing:
                 if len(packet) + length > _MAX_PACKET:
-                    raise UnsupportedFormat("Ogg packet exceeds 16 MiB limit")
+                    raise MalformedFormat("Ogg packet exceeds 16 MiB")
                 packet.extend(payload[offset : offset + length])
                 offset += length
                 if length < 255:
