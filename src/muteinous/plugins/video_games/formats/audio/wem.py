@@ -56,7 +56,6 @@ _CODECS = {
     0x3041: "opus-wem",
     0x8311: "ptadpcm",
 }
-_MAX_WWISE_CHUNKS = 100_000
 
 
 def _check(cancelled: Callable[[], bool] | None) -> None:
@@ -115,22 +114,16 @@ def inspect_wem(
             if chunk == b"data":
                 raise IncompleteMedia("Wwise audio data is truncated")
             raise MalformedFormat("Wwise chunk exceeds source size")
+        count += 1
+        if count > 100_000:
+            raise MalformedFormat("Too many Wwise chunks")
+        if chunk == b"XMA2":
+            xma_chunk = True
         if chunk == b"fmt ":
             if fmt is not None:
                 raise MalformedFormat("Duplicate Wwise fmt chunk")
             if length < 16:
                 raise MalformedFormat("Wwise fmt chunk is too small")
-        elif chunk == b"data":
-            if data_seen:
-                raise MalformedFormat("Duplicate Wwise data chunk")
-            if length == 0:
-                raise MalformedFormat("Empty Wwise audio data")
-        count += 1
-        if count > _MAX_WWISE_CHUNKS:
-            raise UnsupportedFormat("Wwise chunk count exceeds supported limit")
-        if chunk == b"XMA2":
-            xma_chunk = True
-        if chunk == b"fmt ":
             raw = stream.read(16)
             tag, channels, rate = struct.unpack_from("<HHI", raw)
             if not 1 <= channels <= 32 or rate <= 0:
@@ -140,6 +133,10 @@ def inspect_wem(
                 raise UnsupportedFormat(f"Unsupported Wwise codec tag 0x{tag:04x}")
             fmt = (codec, channels, rate)
         elif chunk == b"data":
+            if data_seen:
+                raise MalformedFormat("Duplicate Wwise data chunk")
+            if length == 0:
+                raise MalformedFormat("Empty Wwise audio data")
             data_seen = True
         position = end
     if fmt is None:

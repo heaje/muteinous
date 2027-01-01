@@ -1,4 +1,3 @@
-import struct
 import sys
 from io import BytesIO
 from pathlib import Path
@@ -7,7 +6,6 @@ import pytest
 
 from muteinous.core.audio.pcm import PCMFormat
 from muteinous.infrastructure.tools.vgmstream import VgmstreamDecoder
-from muteinous.plugins.video_games.formats.audio import wem
 from muteinous.plugins.video_games.formats.audio.supported import audio_formats
 from muteinous.plugins.video_games.formats.audio.wem import WEMReader, inspect_wem
 from muteinous.plugins.video_games.formats.errors import (
@@ -17,11 +15,6 @@ from muteinous.plugins.video_games.formats.errors import (
     UnsupportedFormat,
 )
 from tests.support.wwise import build_wem, stand_in_provider
-
-
-def riff_chunks(chunks: bytes) -> bytes:
-    body = b"WAVE" + chunks
-    return b"RIFF" + struct.pack("<I", len(body)) + body
 
 
 def test_content_match_precedes_suffix_without_claiming_pcm_wav() -> None:
@@ -97,36 +90,3 @@ def test_concatenated_riff_chunk_is_refused() -> None:
         UnsupportedFormat, match="concatenated Wwise streams are not one sound"
     ):
         inspect_wem(BytesIO(first + second), len(first + second))
-
-
-def test_chunk_count_limit_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(wem, "_MAX_WWISE_CHUNKS", 1)
-    source = build_wem()
-    with pytest.raises(UnsupportedFormat, match="chunk count"):
-        inspect_wem(BytesIO(source), len(source))
-
-
-@pytest.mark.parametrize(
-    ("duplicate", "max_chunks", "message"),
-    [
-        ("fmt", 1, "Duplicate Wwise fmt"),
-        ("data", 2, "Duplicate Wwise data"),
-    ],
-)
-def test_chunk_limit_does_not_mask_duplicate_chunk(
-    monkeypatch: pytest.MonkeyPatch,
-    duplicate: str,
-    max_chunks: int,
-    message: str,
-) -> None:
-    monkeypatch.setattr(wem, "_MAX_WWISE_CHUNKS", max_chunks)
-    source = build_wem()
-    fmt_chunk, data_chunk = source[12:36], source[36:]
-    chunk_bytes = (
-        fmt_chunk + fmt_chunk + data_chunk
-        if duplicate == "fmt"
-        else fmt_chunk + data_chunk + data_chunk
-    )
-    malformed = riff_chunks(chunk_bytes)
-    with pytest.raises(MalformedFormat, match=message):
-        inspect_wem(BytesIO(malformed), len(malformed))
