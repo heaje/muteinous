@@ -35,9 +35,11 @@ and [UE3 writing guide](../../../../docs/unreal-package-reading.md#writing-censo
 
 UE4 `.pak` preparation supports loose `.ogg` entries and cooked `SoundWave`
 files with inline Ogg. It adds a sibling `_muteinous_999_P.pak` and leaves
-source paks unchanged; Restore removes the added mod pak. Signed or encrypted
-paks/entries, unsafe copies or version conflicts, unreadable or possibly-audio
-entries, and IoStore block every pak line. This can make a whole game's lines
+source paks unchanged; Restore removes the added mod pak. Signed paks and
+encrypted entries still block; encrypted indexes also block, except for SEAD
+sounds when the user supplies the archive key (the mod pak is then unencrypted).
+Unsafe copies or version conflicts, unreadable or possibly-audio entries, and
+IoStore block every pak line. This can make a whole game's lines
 unwritable. Other pak audio, including Opus and non-SEAD bank formats, is
 unsupported. Patch-pak override,
 legacy-version compatibility, unsigned-pak acceptance, and game acceptance are
