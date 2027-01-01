@@ -18,6 +18,7 @@ from muteinous.plugins.video_games.formats.audio.pak import (
     PakSound,
     pak_format,
 )
+from muteinous.plugins.video_games.formats.audio.sead_writer import SeadMaterial
 from muteinous.plugins.video_games.formats.audio.wwise_copies import CopyProblem
 from muteinous.plugins.video_games.formats.containers.legacy_package import (
     parse_package as parse_legacy_package,
@@ -48,6 +49,7 @@ class PakTarget:
     key: str
     pcm: PCMFormat
     instruction: AudioInstruction
+    material: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +65,18 @@ class PakModFile:
     sound: bytes | None
     offset: int
     size: int
+    sead: tuple[PakSeadPatch, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PakSeadPatch:
+    offset: int
+    size: int
+    digest: bytes
+    header: bytes
+    material: SeadMaterial
+    pcm: PCMFormat
+    instruction: AudioInstruction
 
 
 @dataclass(frozen=True, slots=True)

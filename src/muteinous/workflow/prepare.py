@@ -52,6 +52,7 @@ from muteinous.plugins.video_games.formats.audio.ogg_vorbis_writer import (
     write_censored_vorbis,
 )
 from muteinous.plugins.video_games.formats.audio.pak_copies import PakTarget
+from muteinous.plugins.video_games.formats.audio.sead_copies import SeadTarget
 from muteinous.plugins.video_games.formats.audio.supported import READER_REVISION
 from muteinous.plugins.video_games.formats.audio.upk_copies import UpkTarget
 from muteinous.plugins.video_games.formats.audio.wav_writer import write_censored_wav
@@ -94,6 +95,13 @@ from muteinous.workflow.prepare_pak import (
     write_pak_files,
 )
 from muteinous.workflow.prepare_pak import target_map as pak_target_map
+from muteinous.workflow.prepare_sead import (
+    SeadCheck,
+    SeadWriteError,
+    sead_parts,
+    write_sead_files,
+)
+from muteinous.workflow.prepare_sead import target_map as sead_target_map
 from muteinous.workflow.prepare_upk import (
     UpkCheck,
     UpkWriteError,
@@ -322,6 +330,7 @@ def scope_of(
     | None = None,
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
     xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
+    sead_check: Callable[[Mapping[str, SeadTarget]], SeadCheck] | None = None,
     upk_check: Callable[[Mapping[str, UpkTarget]], UpkCheck] | None = None,
     pak_check: Callable[[Mapping[str, PakTarget]], PakCheck] | None = None,
 ) -> PrepareScope | PrepareRefusal:
@@ -351,6 +360,7 @@ def scope_of(
     vpk_candidates: dict[str, tuple[str, str]] = {}
     wwise_candidate_ids: set[str] = set()
     xwb_candidate_ids: set[str] = set()
+    sead_candidate_ids: set[str] = set()
     upk_candidate_ids: set[str] = set()
     pak_candidate_ids: set[str] = set()
     for segment in scan.segments:
@@ -375,6 +385,8 @@ def scope_of(
             wwise_candidate_ids.add(sid)
         if xwb_parts(sid, metadata.native_encoding if metadata else "") is not None:
             xwb_candidate_ids.add(sid)
+        if sead_parts(sid, metadata.native_encoding if metadata else "") is not None:
+            sead_candidate_ids.add(sid)
         if upk_parts(sid, metadata.native_encoding if metadata else "") is not None:
             upk_candidate_ids.add(sid)
         if pak_parts(sid, metadata.native_encoding if metadata else "") is not None:
@@ -412,6 +424,17 @@ def scope_of(
     try:
         checked_xwb = (
             xwb_check(xwb_candidates) if xwb_candidates and xwb_check else None
+        )
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    sead_candidates = sead_target_map(review, sead_candidate_ids)
+    try:
+        checked_sead = (
+            sead_check(sead_candidates)
+            if sead_candidates and sead_check is not None
+            else None
         )
     except OriginalUnavailable as error:
         return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
@@ -469,6 +492,7 @@ def scope_of(
             vpk_line = sid in vpk_candidates
             wwise_line = sid in wwise_candidates
             xwb_line = sid in xwb_candidates
+            sead_line = sid in sead_candidates
             upk_line = sid in upk_candidates
             pak_line = sid in pak_candidates
             stored = zipped or vpk_line
@@ -528,6 +552,16 @@ def scope_of(
             if xwb_line and xwb_problem is not None:
                 blocked.append(BlockedLine(sid, (_wwise_problem_block(xwb_problem),)))
                 continue
+            sead_problem = (
+                checked_sead.problems.get(sid)
+                if checked_sead is not None
+                else CopyProblem.UNCHECKED
+                if sead_line
+                else None
+            )
+            if sead_line and sead_problem is not None:
+                blocked.append(BlockedLine(sid, (_wwise_problem_block(sead_problem),)))
+                continue
             upk_problem = (
                 checked_upk.problems.get(sid)
                 if checked_upk is not None
@@ -558,6 +592,7 @@ def scope_of(
                 or vpk_line
                 or wwise_line
                 or xwb_line
+                or sead_line
                 or upk_line
                 or pak_line
             ) or (
@@ -568,6 +603,7 @@ def scope_of(
                     or vpk_line
                     or wwise_line
                     or xwb_line
+                    or sead_line
                     or upk_line
                     or pak_line
                 )
@@ -614,6 +650,7 @@ def scope_of(
         set(
             (checked_wwise.unchecked if checked_wwise is not None else ())
             + (checked_xwb.unchecked if checked_xwb is not None else ())
+            + (checked_sead.unchecked if checked_sead is not None else ())
             + (checked_upk.unchecked if checked_upk is not None else ())
             + (checked_pak.unchecked if checked_pak is not None else ())
         )
@@ -699,6 +736,7 @@ def write_prepared(
     vpk_check: Callable[[Mapping[str, tuple[str, str]]], Mapping[str, VPKRoute]],
     wwise_check: Callable[[Mapping[str, CopyTarget]], WwiseCheck] | None = None,
     xwb_check: Callable[[Mapping[str, XwbTarget]], XwbCheck] | None = None,
+    sead_check: Callable[[Mapping[str, SeadTarget]], SeadCheck] | None = None,
     upk_check: Callable[[Mapping[str, UpkTarget]], UpkCheck] | None = None,
     pak_check: Callable[[Mapping[str, PakTarget]], PakCheck] | None = None,
     pak_archive_key: ArchiveKey | None = None,
@@ -814,6 +852,39 @@ def write_prepared(
             checked_xwb.sizes.get(path, 0) + 2 * sum(patch.size for patch in patches)
             for path, patches in checked_xwb.patches.items()
         )
+    sead_sids = {
+        sid
+        for sid in scope.changing
+        if sead_parts(sid, review.scan.audio[sid].native_encoding) is not None
+    }
+    sead_targets = sead_target_map(review, sead_sids)
+    try:
+        checked_sead = sead_check(sead_targets) if sead_targets and sead_check else None
+    except OriginalUnavailable as error:
+        return PrepareRefusal(RefusalKind.RESTORE_FIRST, detail=str(error))
+    except (InstallationError, OSError) as error:
+        return PrepareRefusal(RefusalKind.STORAGE_UNAVAILABLE, detail=str(error))
+    sead_blocked = (
+        {sid: CopyProblem.UNCHECKED for sid in sead_targets}
+        if checked_sead is None and sead_targets
+        else checked_sead.problems
+        if checked_sead is not None
+        else {}
+    )
+    if sead_blocked:
+        return PrepareRefusal(
+            RefusalKind.LINES_BLOCKED,
+            lines=tuple(
+                BlockedLine(sid, (_wwise_problem_block(problem),))
+                for sid, problem in sead_blocked.items()
+            ),
+            paths=checked_sead.unchecked if checked_sead is not None else (),
+        )
+    if checked_sead is not None:
+        needed += sum(
+            checked_sead.sizes.get(path, 0) + checked_sead.patch_bytes.get(path, 0)
+            for path, patches in checked_sead.patches.items()
+        )
     upk_sids = {
         sid
         for sid in scope.changing
@@ -879,20 +950,33 @@ def write_prepared(
         needed += sum(
             2 * sum(item.size for item in mod.files)
             + sum(item.size for item in mod.files if item.sound is not None)
+            + sum(patch.size for item in mod.files for patch in item.sead)
             for mod in checked_pak.mods
         )
     vpk_archives: set[str] = set()
     vpk_chunks: dict[str, set[int]] = {}
     vpk_targets: dict[str, set[str]] = {}
     for sid in scope.changing:
-        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids or sid in pak_sids:
+        if (
+            sid in wwise_sids
+            or sid in xwb_sids
+            or sid in sead_sids
+            or sid in upk_sids
+            or sid in pak_sids
+        ):
             continue
         item = vpk_parts(sid, review.scan.audio[sid].native_encoding)
         if item is not None:
             archive, entry = item
             vpk_targets.setdefault(archive, set()).add(entry)
     for sid in scope.changing:
-        if sid in wwise_sids or sid in xwb_sids or sid in upk_sids or sid in pak_sids:
+        if (
+            sid in wwise_sids
+            or sid in xwb_sids
+            or sid in sead_sids
+            or sid in upk_sids
+            or sid in pak_sids
+        ):
             continue
         zip_entry = zip_parts(sid, review.scan.audio[sid].native_encoding)
         if zip_entry is not None:
@@ -1023,6 +1107,7 @@ def write_prepared(
             if (
                 sid in wwise_sids
                 or sid in xwb_sids
+                or sid in sead_sids
                 or sid in upk_sids
                 or sid in pak_sids
             ):
@@ -1497,6 +1582,43 @@ def write_prepared(
                             span_frames(pcm, instruction.cuts),
                         )
                     )
+        if checked_sead is not None and checked_sead.patches:
+            try:
+                written = write_sead_files(
+                    review, checked_sead, view, payload, cancelled
+                )
+            except ReadCancelled:
+                raise
+            except SeadWriteError as failure:
+                failed_sid = next(
+                    sid
+                    for sid, target in sead_targets.items()
+                    if target.path == failure.relative
+                )
+                if not isinstance(failure.error, _WRITER_ERRORS):
+                    raise failure.error
+                return _writer_refusal(failed_sid, failure.error)
+            for relative, staged_path, original_fp, staged_fp in written:
+                if original_fp == staged_fp:
+                    continue
+                operations.append(
+                    ReplaceFile(relative, staged_path, staged_fp, original_fp)
+                )
+                for sid, sead_target in sead_targets.items():
+                    if sead_target.path != relative:
+                        continue
+                    pcm = review.scan.audio[sid].pcm
+                    instruction = checked_sead.instructions[sid]
+                    lines.append(
+                        PreparedLine(
+                            sid,
+                            relative,
+                            review.scan.fingerprints[SourceAssetId(relative)],
+                            staged_fp,
+                            pcm,
+                            span_frames(pcm, instruction.cuts),
+                        )
+                    )
         if checked_upk is not None and checked_upk.patches:
             try:
                 written = write_upk_files(review, checked_upk, view, payload, cancelled)
@@ -1585,6 +1707,7 @@ def write_prepared(
             vpk_check=vpk_check,
             wwise_check=wwise_check,
             xwb_check=xwb_check,
+            sead_check=sead_check,
             upk_check=upk_check,
             pak_check=pak_check,
         )

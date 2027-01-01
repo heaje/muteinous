@@ -10,6 +10,10 @@ from blake3 import blake3
 from muteinous.core.archive_key import ArchiveKey
 from muteinous.models.source import SourceFingerprint
 from muteinous.plugins.video_games.formats.audio.pak_copies import PakMod
+from muteinous.plugins.video_games.formats.audio.sead_writer import (
+    SeadPatch,
+    censor_sead_material,
+)
 from muteinous.plugins.video_games.formats.containers.pak import (
     copy_entry,
     read_directory,
@@ -107,6 +111,32 @@ def write_pak_mod(
                             remaining -= len(block)
                         if source_ogg.read(1):
                             raise MalformedFormat("censored Ogg exceeds patch range")
+                for patch in item.sead:
+                    _check(cancelled)
+                    if (
+                        patch.offset < 0
+                        or patch.size < 0
+                        or patch.offset > target.stat().st_size - patch.size
+                    ):
+                        raise MalformedFormat("invalid SEAD patch range")
+                    if _range_digest(target, patch.offset, patch.size) != patch.digest:
+                        raise MalformedFormat("pak SEAD patch range identity mismatch")
+                    with target.open("r+b") as output:
+                        output.seek(patch.offset)
+                        frames = output.read(patch.size)
+                        replacement_frames = censor_sead_material(
+                            patch.header,
+                            frames,
+                            patch.material,
+                            SeadPatch(
+                                patch.material.index, patch.pcm, patch.instruction
+                            ),
+                            cancelled=cancelled,
+                        )
+                        if len(replacement_frames) != patch.size:
+                            raise MalformedFormat("censored HCA length changed")
+                        output.seek(patch.offset)
+                        output.write(replacement_frames)
                 extracted.append((item.name, target))
         return write_mod_pak(
             staged,

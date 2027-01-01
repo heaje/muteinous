@@ -117,3 +117,70 @@ def sead_bank(
     data.extend(marker([PCM.hex()] * len(materials)))
     struct.pack_into("<I", data, 0x0C, len(data))
     return bytes(data)
+
+
+def sead_hca_bank(
+    *,
+    channels: int = 1,
+    frames_per_material: int = 8,
+    versions: list[int] | None = None,
+    flags: list[int] | None = None,
+    codecs: list[int] | None = None,
+    shared: bool = False,
+) -> bytes:
+    """Build a compact SEAD bank containing synthetic HCA material records."""
+    from tests.support.hca import hca_stream
+
+    versions = versions or [0x0200]
+    count = len(versions)
+    flags = flags or [0] * count
+    codecs = codecs or [7] * count
+    tags = (b"snd ", b"seq ", b"trk ", b"mtrl")
+    section = 0x20 + len(tags) * 0x10
+    material_base = section + 0x20
+    records = []
+    for index in range(count):
+        header, frames = hca_stream(
+            channels,
+            version=versions[index],
+            frames=frames_per_material,
+        )
+        records.append((header, frames, flags[index], codecs[index]))
+    unique_count = 1 if shared else count
+    offsets = []
+    at = material_base
+    for header, frames, _flag, codec in records[:unique_count]:
+        offsets.append((at, at + 0x20, header, frames, codec))
+        at += 0x20 + (0x10 + len(header) + len(frames) if codec == 7 else 0)
+    if shared:
+        offsets = [offsets[0]] * count
+    total = at
+    data = bytearray(total)
+    data[:4] = b"sabf"
+    struct.pack_into("<H", data, 0x06, 1)
+    data[9] = 0
+    for idx, tag in enumerate(tags):
+        entry = 0x20 + idx * 0x10
+        data[entry : entry + 4] = tag
+        struct.pack_into("<I", data, entry + 8, section if tag == b"mtrl" else entry)
+    struct.pack_into("<H", data, section + 4, count)
+    for index, (record, (material, extra, header, frames, _)) in enumerate(
+        zip(records, offsets, strict=True)
+    ):
+        hca, frames, flag, codec = record
+        struct.pack_into("<I", data, section + 0x10 + index * 4, material - section)
+        data[material + 4] = channels
+        data[material + 5] = codec
+        struct.pack_into("<I", data, material + 8, 48000)
+        if codec == 7:
+            extra_size = 0x10 + len(header)
+            struct.pack_into("<II", data, material + 0x14, extra_size, len(frames))
+            data[extra + 2 : extra + 4] = len(header).to_bytes(2, "little")
+            data[extra + 4 : extra + 6] = (128).to_bytes(2, "little")
+            data[extra + 0x0D] = flag
+            data[extra + 0x10 : extra + extra_size] = header
+            payload_at = extra + extra_size
+            data[payload_at : payload_at + len(frames)] = frames
+            struct.pack_into("<I", data, material + 0x18, len(frames))
+    struct.pack_into("<I", data, 0x0C, len(data))
+    return bytes(data)

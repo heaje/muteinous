@@ -23,6 +23,7 @@ Reference-based navigation, not a determination of amendment scope. Read the [fu
 - [Approved Issue #55 implementation decisions (2026-12-01)](decisions-amendments-m1-m2.md#approved-issue-55-implementation-decisions-2026-12-01)
 - [Approved M2 exit and M3 filtering decisions (2026-12-02)](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02)
 - [Amendment 2026-12-31: silence compressed Wwise Vorbis in place (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469)
+- [Amendment 2026-12-31: silence SEAD HCA frames in place (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521)
 
 
 ## Numbered decisions

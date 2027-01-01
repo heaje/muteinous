@@ -42,7 +42,11 @@ The [2026-12-31 Ogg Vorbis writing amendment (#470)](decisions-amendments-decemb
 
 The [2026-12-31 compressed Wwise Vorbis amendment (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469) refines D05; implementation details and game acceptance remain unverified. D135 is unchanged.
 
+The [2026-12-31 SEAD HCA amendment (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521) refines D05; game acceptance remains unverified.
+
 The [2026-12-31 plan and Apply freshness amendment (#519)](decisions-amendments-december.md#amendment-2026-12-31-refuse-plan-and-apply-after-speech-relevant-game-changes-519) refines D142; implementation evidence is synthetic only.
+
+The [2027-01-01 SEAD encrypted-index amendment (#521)](decisions-amendments-december.md#amendment-2027-01-01-write-an-unencrypted-sead-mod-pak-for-an-encrypted-index-pak-521) refines D134 for SEAD mod paks only.
 
 The [2026-12-23 format-code reuse amendment](decisions-amendments-december.md#amendment-2026-12-23-reuse-general-format-code-from-hushpatch-under-apache-20-64) grants permission only and does not adopt a dependency or change a D-number.
 
@@ -86,9 +90,13 @@ The [#385 skipped-clip amendment](decisions-amendments-december.md#amendment-202
 
 #### [Amendment 2026-12-31: silence compressed Wwise Vorbis in place (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469)
 
+#### [Amendment 2026-12-31: silence SEAD HCA frames in place (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521)
+
 #### [Amendment 2026-12-31: refuse plan and Apply after speech-relevant game changes (#519)](decisions-amendments-december.md#amendment-2026-12-31-refuse-plan-and-apply-after-speech-relevant-game-changes-519)
 
 #### [Amendment 2027-01-01: report audio decoder failures as unsupported (#444)](decisions-amendments-december.md#amendment-2027-01-01-report-audio-decoder-failures-as-unsupported-444)
+
+#### [Amendment 2027-01-01: write an unencrypted SEAD mod pak for an encrypted-index pak (#521)](decisions-amendments-december.md#amendment-2027-01-01-write-an-unencrypted-sead-mod-pak-for-an-encrypted-index-pak-521)
 
 For chronological records, read the [M1/M2 amendments](decisions-amendments-m1-m2.md), [December amendments](decisions-amendments-december.md), and the embedded [November 24 encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding), [draft publication](decisions-governance.md#amendment-2026-11-24-draft-first-publication), [November 26 CI baseline](decisions-governance.md#amendment-2026-11-26-four-vcpu-windows-ci-baseline), [November 28 external-tool decisions](decisions-governance.md#approved-external-tool-architecture-2026-11-28), and [December 2 M3 decisions](decisions-filtering.md#approved-m2-exit-and-m3-filtering-decisions-2026-12-02) as applicable. For licensing admission and distribution decisions, also read the [December 17 per-artifact maintainer licensing amendment](decisions-amendments-december.md#amendment-2026-12-17-per-artifact-maintainer-licensing-decision). For first-release gating and U1-U4 ownership, read the [December 19 amendment](decisions-amendments-december.md#amendment-2026-12-19-first-release-gate-and-u1-u4-ownership-120-160) together with the [December 23 ownership-split amendment](decisions-amendments-december.md#amendment-2026-12-23-split-of-160-ownership-140-209-210). For the current v1 catalog benign-set interpretation and #92 disposition, also read the [December 17 catalog clarification](decisions-amendments-december.md#amendment-2026-12-17-clarify-catalog-v1-benign-set-gate-and-tracking-status-92). For production word-matcher choices and shipped-catalog loading, read the [December 23 #95 amendment](decisions-amendments-december.md#amendment-2026-12-23-production-word-matcher-choices-95), implementing the [#108 phrase-level censoring unit amendment](decisions-amendments-december.md#amendment-2026-12-23-phrase-level-censoring-unit-108).
 
@@ -121,7 +129,7 @@ Coverage: [D04](decision-coverage-native-boundaries.md#d04).
 
 Coverage: [D05](decision-coverage-native-boundaries.md#d05).
 
-Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28).
+Related records: [11-24 replaceable lossless intermediate encoding](decisions-native-boundaries.md#amendment-2026-11-24-replaceable-lossless-intermediate-encoding) · [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [12-31 Ogg Vorbis (#470)](decisions-amendments-december.md#amendment-2026-12-31-censor-ogg-vorbis-by-silencing-packets-470) · [12-31 compressed Wwise Vorbis (#469)](decisions-amendments-december.md#amendment-2026-12-31-silence-compressed-wwise-vorbis-in-place-469) · [12-31 SEAD HCA (#521)](decisions-amendments-december.md#amendment-2026-12-31-silence-sead-hca-frames-in-place-521).
 
 ### [D06 — Bounded temporary WAV workflow](decisions-native-boundaries.md#d06--bounded-temporary-wav-workflow)
 
@@ -897,7 +905,7 @@ Related record: [12-23 general format-code reuse permission](decisions-amendment
 
 Coverage: [D134](decision-coverage-discovery.md#d134).
 
-Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29).
+Related records: [11-25 Native reconstruction fidelity](decisions-amendments-m1-m2.md#amendment-2026-11-25-native-reconstruction-fidelity) · [11-28 external-tool architecture](decisions-governance.md#approved-external-tool-architecture-2026-11-28) · [11-29 Issue #53](decisions-amendments-m1-m2.md#approved-issue-53-implementation-decisions-2026-11-29) · [2027-01-01 SEAD encrypted-index amendment (#521)](decisions-amendments-december.md#amendment-2027-01-01-write-an-unencrypted-sead-mod-pak-for-an-encrypted-index-pak-521).
 
 ## [D135 — Allow explicitly approved reversible experiments for unverified mod-loader acceptance](decisions-discovery.md#d135--allow-explicitly-approved-reversible-experiments-for-unverified-mod-loader-acceptance)
 

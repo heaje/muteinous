@@ -98,16 +98,25 @@ separate confirmation for unproven loading still applies. The
 maintainer's decision is to try in-place silencing, not codec replacement;
 game acceptance is unverified, and changing real game files for a test still
 needs separate approval. See the [Wwise writing guide](wwise-reading.md#writing-censored-audio-back).
+SEAD HCA writing is experimental and limited to eligible loose `.sab`/`.mab`
+banks and supported Unreal pak entries. Loose banks are saved and replaced in
+place through the shared installer; Restore puts them back. Pak sources are
+unchanged; a sibling mod pak carries the changed entry. Unsafe copies,
+unreadable files or archives that could hide a bank, and loose banks alongside
+a pak or recognized archive block affected lines. CRAF, IoStore, ZIP, VPK, P3A
+and other non-pak archive-contained SEAD banks are not writable. See the
+[SEAD writing guide](fmod-isact-sead-reading.md#writing-censored-audio-back).
 UE3 package writing replaces the package with its original saved for Restore;
 the whole package is staged, so disk space follows package size. A compressed
 package, an identical sound copy that cannot be changed with it, or any
 unreadable or potentially audio-bearing unreadable Unreal package blocks every
 UE3 line in the folder. UE4 `.pak` writing adds a sibling mod pak; source paks
-are unchanged, and Restore removes the added pak. A signed or encrypted pak,
-encrypted entry, unsafe copy or version conflict, unreadable pak/possibly-audio
-entry, or IoStore blocks every pak line, potentially making a whole game's lines
-unwritable. Only `.ogg` entries and cooked inline-Ogg `SoundWave` files are
-supported. See the
+are unchanged, and Restore removes the added pak. Signed paks and encrypted
+entries, unsafe copies or version conflicts, unreadable paks/possibly-audio
+entries, or IoStore block every pak line; encrypted indexes block except for
+SEAD when the user supplies the key. These conditions can make a whole game's
+lines unwritable. Supported pak writing includes `.ogg` entries, cooked
+inline-Ogg `SoundWave` files, and eligible HCA sounds in SEAD banks. See the
 [UE3 writing guide](unreal-package-reading.md#writing-censored-audio-back) and
 [UE4 pak writing guide](unreal-pak-reading.md#writing-censored-audio-back).
 
