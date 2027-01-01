@@ -6,10 +6,7 @@ import struct
 from collections.abc import Callable
 from typing import BinaryIO
 
-from muteinous.plugins.video_games.formats.errors import (
-    MalformedFormat,
-    ReadCancelled,
-)
+from muteinous.plugins.video_games.formats.errors import MalformedFormat, ReadCancelled
 
 SIGNATURE = b"KEY V1  "
 
