@@ -7,6 +7,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import BinaryIO
 
+from Crypto.Cipher import AES
+
+from muteinous.core.archive_key import ArchiveKey
 from muteinous.plugins.video_games.formats.containers.pak import (
     CHUNK_SIZE,
     MAX_BLOCK_OUTPUT,
@@ -19,6 +22,8 @@ from muteinous.plugins.video_games.formats.containers.pak import (
 )
 from muteinous.plugins.video_games.formats.containers.zip_archive import unsafe_name
 from muteinous.plugins.video_games.formats.errors import (
+    IncorrectKey,
+    KeyRequired,
     MalformedFormat,
     ReadCancelled,
     SkippedContent,
@@ -60,6 +65,7 @@ class IoStoreDirectory:
     block_table: bytes
     chunks: tuple[IoStoreChunk, ...]
     block_count: int
+    encrypted: bool = False
 
     def block(self, index: int) -> IoStoreBlock:
         if not 0 <= index < self.block_count:
@@ -158,6 +164,19 @@ def _exact(
     return bytes(result)
 
 
+def is_encrypted(
+    stream: BinaryIO,
+    size: int,
+    *,
+    cancelled: Callable[[], bool] | None = None,
+) -> bool:
+    """Read only the IoStore header and report its encryption flag."""
+    header = _exact(stream, 0, 81, size, cancelled)
+    if header[:16] != MAGIC:
+        raise UnsupportedFormat("not an Unreal IoStore archive")
+    return bool(header[80] & 2)
+
+
 def max_chunk_size(
     stream: BinaryIO,
     size: int,
@@ -188,7 +207,11 @@ def max_chunk_size(
 
 
 def _directory_paths(
-    data: bytes, entry_count: int, cancelled: Callable[[], bool] | None
+    data: bytes,
+    entry_count: int,
+    cancelled: Callable[[], bool] | None,
+    *,
+    encrypted: bool = False,
 ) -> dict[int, str]:
     reader = _Reader(data)
     reader.string()  # Mount point is deliberately not part of entry identity.
@@ -204,7 +227,7 @@ def _directory_paths(
     if string_count < 0 or string_count > MAX_ENTRIES:
         raise MalformedFormat("invalid IoStore string count")
     strings = [reader.string() for _ in range(string_count)]
-    if reader.pos != len(data):
+    if reader.pos != len(data) and not (encrypted and len(data) - reader.pos <= 15):
         raise MalformedFormat("unexpected trailing IoStore directory data")
     none = 0xFFFFFFFF
     paths: dict[int, str] = {}
@@ -269,6 +292,7 @@ def read_directory(
     size: int,
     *,
     cancelled: Callable[[], bool] | None = None,
+    archive_key: ArchiveKey | None = None,
 ) -> IoStoreDirectory:
     header = _exact(stream, 0, HEADER_SIZE, size, cancelled)
     if header[:16] != MAGIC:
@@ -287,8 +311,7 @@ def read_directory(
     partition_size = struct.unpack_from("<Q", header, 88)[0]
     overflow_count = struct.unpack_from("<I", header, 96)[0]
     flags = header[80]
-    if flags & 2:
-        raise UnsupportedFormat("encrypted IoStore containers are unsupported")
+    encrypted = bool(flags & 2)
     if toc_size != HEADER_SIZE or block_entry_size != 12:
         raise MalformedFormat("invalid IoStore header sizes")
     if entries > MAX_ENTRIES or block_count > MAX_TOTAL_BLOCKS:
@@ -301,6 +324,12 @@ def read_directory(
         raise UnsupportedFormat("IoStore method table exceeds supported limits")
     if dir_size > MAX_INDEX_BYTES:
         raise UnsupportedFormat("IoStore directory index exceeds supported limit")
+    if encrypted and not flags & 8 and not dir_size and entries:
+        raise UnsupportedFormat("encrypted IoStore container has no file-name index")
+    if encrypted and dir_size % AES.block_size:
+        raise MalformedFormat("encrypted IoStore directory index is not block aligned")
+    if encrypted and archive_key is None:
+        raise KeyRequired("Encrypted IoStore directory index requires a key")
     cursor = HEADER_SIZE
 
     def region(length: int, *, limit: int = MAX_INDEX_BYTES) -> bytes:
@@ -345,13 +374,27 @@ def read_directory(
             raise UnsupportedFormat("IoStore signed hash region exceeds limit")
         region(hash_size * 2 + block_count * 20)
     directory_data = region(dir_size)
+    if encrypted:
+        assert archive_key is not None
+        directory_data = AES.new(archive_key.value, AES.MODE_ECB).decrypt(
+            directory_data
+        )
     meta_size = 33 if version < 8 else 24
     meta = region(entries * meta_size, limit=MAX_INDEX_BYTES)
-    paths = (
-        _directory_paths(directory_data, entries, cancelled)
-        if flags & 8 and dir_size
-        else {}
-    )
+    try:
+        paths = (
+            _directory_paths(directory_data, entries, cancelled, encrypted=encrypted)
+            if flags & 8 and dir_size
+            else {}
+        )
+    except ReadCancelled:
+        raise
+    except (MalformedFormat, UnsupportedFormat) as error:
+        if encrypted:
+            raise IncorrectKey(
+                "IoStore key is incorrect or encryption is unverifiable"
+            ) from error
+        raise
     if not flags & 8 and not dir_size and entries:
         raise SkippedContent("IoStore container has no file-name index")
     if (not flags & 8 or not dir_size) and entries:
@@ -399,4 +442,5 @@ def read_directory(
         block_table,
         tuple(chunks),
         block_count,
+        encrypted,
     )

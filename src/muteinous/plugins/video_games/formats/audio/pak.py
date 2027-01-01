@@ -1005,7 +1005,9 @@ def pak_format(
         size: int,
         *,
         cancelled: Callable[[], bool] | None = None,
+        volumes: OpenVolume | None = None,
     ) -> bool:
+        del volumes
         footer = read_footer(stream, size)
         if footer.encrypted_index and archive_key is None:
             return False

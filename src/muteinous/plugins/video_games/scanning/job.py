@@ -547,6 +547,11 @@ def submit_scan(
                                         stream,
                                         size,
                                         cancelled=lambda: context.cancelled,
+                                        volumes=(
+                                            volume_provider(root, relative, fmt, view)
+                                            if fmt.volume_name is not None
+                                            else None
+                                        ),
                                     )
                                     is True
                                 )
